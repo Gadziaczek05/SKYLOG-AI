@@ -150,6 +150,23 @@ export default function Home() {
   const section = nav.find(([id]) => id === active)?.[1] ?? "Przegląd";
   const today = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 
+  function addBatteryEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const before = Number(batteryBefore), after = Number(batteryAfter);
+    if (!batteryName.trim() || !Number.isInteger(before) || !Number.isInteger(after) || before < 0 || before > 100 || after < 0 || after > before) {
+      setNotice("Sprawdź poziomy baterii. Stan po locie nie może być wyższy niż przed lotem.");
+      return;
+    }
+    setBatteries(current => [{ id: Date.now(), battery: batteryName.trim(), date: new Date().toLocaleDateString("pl-PL"), before, after, notes: batteryNotes.trim() }, ...current]);
+    setBatteryNotes("");
+    setNotice("Zapisano pomiar akumulatora.");
+  }
+
+  function deleteBatteryEntry(id: number) {
+    if (!window.confirm("Usunąć ten pomiar akumulatora?")) return;
+    setBatteries(current => current.filter(entry => entry.id !== id));
+  }
+
   function addFlight(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanPlace = place.trim();
