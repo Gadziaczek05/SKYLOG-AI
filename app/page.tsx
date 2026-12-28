@@ -59,7 +59,7 @@ export default function Home() {
   const [locatingFlight, setLocatingFlight] = useState(false);
   const [duration, setDuration] = useState("20");
   const [notice, setNotice] = useState("");
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -325,7 +325,12 @@ export default function Home() {
     if (!cleanPlace || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return;
 
     if (editingId !== null) {
-      setFlights(current => current.map(flight => flight.id === editingId
+      const exists = flights.some(flight => String(flight.id) === editingId);
+      if (!exists) {
+        setNotice("Nie można odnaleźć edytowanego wpisu. Odśwież dziennik i spróbuj ponownie.");
+        return;
+      }
+      setFlights(current => current.map(flight => String(flight.id) === editingId
         ? { ...flight, place: cleanPlace, duration: minutes, ...(flightCoordinates ? { lat: flightCoordinates.lat, lng: flightCoordinates.lng } : {}) }
         : flight));
       setNotice("Wpis lotu został zaktualizowany.");
@@ -350,11 +355,13 @@ export default function Home() {
   }
 
   function editFlight(flight: Flight) {
-    setEditingId(flight.id);
+    setActive("flights");
+    setEditingId(String(flight.id));
     setPlace(flight.place);
     setFlightCoordinates(Number.isFinite(flight.lat) && Number.isFinite(flight.lng) ? { lat: flight.lat as number, lng: flight.lng as number } : null);
     setDuration(String(flight.duration));
     setShowForm(true);
+    window.requestAnimationFrame(() => document.querySelector(".flight-entry-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
   function findSavedMapPoint(placeName: string): { lat: number; lng: number } | null {
