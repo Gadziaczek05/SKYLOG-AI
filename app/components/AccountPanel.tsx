@@ -3,27 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-const DATA_KEYS = [
-  "skylog-ai-flights-v1", "skylog-ai-batteries-v1", "skylog-ai-map-points-v1",
-  "skylog-ai-preflight-v1", "skylog-ai-preflight-last-approved-v1",
-  "skylog-ai-aircraft-v1", "skylog-ai-missions-v1", "skylog-ai-weather-limits-v1",
-  "skylog-ai-flight-reports-v1"
-] as const;
-
 type UserInfo = { id: string; email?: string };
-type CloudResult = { payload?: Record<string, unknown> | null; updatedAt?: string | null; error?: string };
-
-function readLocalData() {
-  const data: Record<string, unknown> = {};
-  for (const key of DATA_KEYS) {
-    const raw = localStorage.getItem(key);
-    if (raw === null) { data[key] = null; continue; }
-    try { data[key] = JSON.parse(raw); }
-    catch { data[key] = raw; }
-  }
-  return data;
-}
-
 export default function AccountPanel() {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [email, setEmail] = useState("");
@@ -31,7 +11,6 @@ export default function AccountPanel() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [cloudUpdatedAt, setCloudUpdatedAt] = useState<string | null>(null);
   const [configured, setConfigured] = useState(true);
   const [syncStatus, setSyncStatus] = useState("Synchronizacja uruchomi się automatycznie.");
 
@@ -76,39 +55,6 @@ export default function AccountPanel() {
     setBusy(true);
     try { await createClient().auth.signOut(); setUser(null); setMessage("Wylogowano. Dane lokalne pozostają na tym urządzeniu."); }
     catch { setMessage("Nie udało się wylogować."); }
-    finally { setBusy(false); }
-  }
-
-  async function upload() {
-    setBusy(true); setMessage("");
-    try {
-      const payload = readLocalData();
-      const response = await fetch("/api/account/data", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload }) });
-      const result = await response.json() as CloudResult;
-      if (!response.ok) throw new Error(result.error ?? "Błąd zapisu w chmurze.");
-      setCloudUpdatedAt(result.updatedAt ?? new Date().toISOString());
-      setMessage("Dane z tego urządzenia zapisano na Twoim koncie.");
-    } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Nie udało się zsynchronizować danych."); }
-    finally { setBusy(false); }
-  }
-
-  async function download() {
-    setBusy(true); setMessage("");
-    try {
-      const response = await fetch("/api/account/data", { cache: "no-store" });
-      const result = await response.json() as CloudResult;
-      if (!response.ok) throw new Error(result.error ?? "Błąd pobierania danych.");
-      if (!result.payload) { setMessage("Na koncie nie ma jeszcze kopii danych."); return; }
-      if (!window.confirm("Pobranie danych z chmury zastąpi odpowiednie dane lokalne na tym urządzeniu. Najpierw wykonaj kopię JSON. Kontynuować?")) return;
-      for (const key of DATA_KEYS) {
-        const value = result.payload[key];
-        if (value === undefined || value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
-      }
-      setCloudUpdatedAt(result.updatedAt ?? null);
-      setMessage("Pobrano dane konta. Odświeżam moduły aplikacji.");
-      window.location.reload();
-    } catch (reason) { setMessage(reason instanceof Error ? reason.message : "Nie udało się pobrać danych."); }
     finally { setBusy(false); }
   }
 
