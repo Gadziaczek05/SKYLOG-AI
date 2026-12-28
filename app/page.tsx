@@ -342,7 +342,7 @@ export default function Home() {
         <div className="content">
           <div className="welcome-row">
             <div><div className="eyebrow">{today.toLocaleUpperCase("pl-PL")} <span>•</span> CENTRUM DOWODZENIA</div><h1>{active === "overview" ? "Dzień dobry, Operatorze" : section}</h1><p className="subheading">Wszystkie Twoje operacje dronowe w jednym miejscu.</p></div>
-            <button className="primary-button" type="button" onClick={() => { setActive("flights"); setShowForm(true); }}><span>＋</span> Zarejestruj lot</button>
+            {active === "overview" && <button className="primary-button" type="button" onClick={() => { setActive("flights"); setShowForm(true); }}><span>＋</span> Zarejestruj lot</button>}
           </div>
 
           {notice && <div className="toast" role="status">{notice}</div>}
