@@ -251,3 +251,7 @@
 .dashboard-map-footer{flex-wrap:wrap}
 .dashboard-map-footer .text-button{padding:3px 0}
 @media(max-width:680px){.dashboard-live-map{height:210px;min-height:210px}.dashboard-map-controls>span,.dashboard-map-footer>span{font-size:8px}}
+
+.flight-gps-note{flex-basis:100%;display:block;color:#68c9e8;font-size:9px;line-height:1.5;padding:0 2px}
+.flight-form button:disabled{opacity:.6;cursor:wait}
+@media(max-width:680px){.flight-gps-note{font-size:8px}}
