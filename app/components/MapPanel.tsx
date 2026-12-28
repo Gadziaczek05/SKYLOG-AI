@@ -68,7 +68,7 @@ export default function MapPanel() {
   const [searchText, setSearchText] = useState("");
   const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [tileFallback, setTileFallback] = useState(false);
+  const [tileFallback, setTileFallback] = useState(true);
   const [tileError, setTileError] = useState(false);
 
   useEffect(() => {
