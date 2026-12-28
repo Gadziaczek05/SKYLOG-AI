@@ -22,6 +22,7 @@ export default function Home() {
   const [place, setPlace] = useState("");
   const [duration, setDuration] = useState("20");
   const [notice, setNotice] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
     try {
@@ -56,18 +57,40 @@ export default function Home() {
     const minutes = Number(duration);
     if (!cleanPlace || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return;
 
-    const flight: Flight = {
-      id: Date.now(),
-      place: cleanPlace,
-      date: new Date().toLocaleDateString("pl-PL"),
-      duration: minutes,
-      status: "Zakończony"
-    };
-    setFlights(current => [flight, ...current]);
+    if (editingId !== null) {
+      setFlights(current => current.map(flight => flight.id === editingId
+        ? { ...flight, place: cleanPlace, duration: minutes }
+        : flight));
+      setNotice("Wpis lotu został zaktualizowany.");
+    } else {
+      const flight: Flight = {
+        id: Date.now(),
+        place: cleanPlace,
+        date: new Date().toLocaleDateString("pl-PL"),
+        duration: minutes,
+        status: "Zakończony"
+      };
+      setFlights(current => [flight, ...current]);
+      setNotice("Lot zapisany na tym urządzeniu.");
+    }
     setPlace("");
     setDuration("20");
+    setEditingId(null);
     setShowForm(false);
-    setNotice("Lot zapisany na tym urządzeniu.");
+    window.setTimeout(() => setNotice(""), 2600);
+  }
+
+  function editFlight(flight: Flight) {
+    setEditingId(flight.id);
+    setPlace(flight.place);
+    setDuration(String(flight.duration));
+    setShowForm(true);
+  }
+
+  function deleteFlight(id: number) {
+    if (!window.confirm("Czy na pewno usunąć ten wpis lotu?")) return;
+    setFlights(current => current.filter(flight => flight.id !== id));
+    setNotice("Wpis lotu został usunięty.");
     window.setTimeout(() => setNotice(""), 2600);
   }
 
@@ -141,8 +164,8 @@ export default function Home() {
           </>}
 
           {active === "flights" && <article className="panel table-panel"><div className="panel-heading"><div><h2>Dziennik lotów</h2><p>Rejestr zapisany lokalnie w tej przeglądarce</p></div><button className="primary-button compact" type="button" onClick={() => setShowForm(!showForm)}>＋ Dodaj lot</button></div>
-            {showForm && <form className="flight-form" onSubmit={addFlight}><label>Lokalizacja<input value={place} onChange={event => setPlace(event.target.value)} placeholder="np. Rutki Marszewice" required maxLength={120} /></label><label>Czas lotu (minuty)<input type="number" min="1" max="1440" step="1" value={duration} onChange={event => setDuration(event.target.value)} required /></label><button className="primary-button compact" type="submit">Zapisz lot</button></form>}
-            {flights.length ? <div className="table-wrap"><table><thead><tr><th>LOKALIZACJA</th><th>DATA</th><th>CZAS LOTU</th><th>STATUS</th></tr></thead><tbody>{flights.map(flight => <tr key={flight.id}><td><b>{flight.place}</b></td><td>{flight.date}</td><td>{flight.duration} min</td><td><span className="completed">{flight.status}</span></td></tr>)}</tbody></table></div> : <div className="empty-state">Dziennik jest pusty. Dodaj lot, aby utworzyć pierwszy wpis.</div>}
+            {showForm && <form className="flight-form" onSubmit={addFlight}><div className="form-title">{editingId !== null ? "Edytuj wpis lotu" : "Nowy wpis lotu"}</div><label>Lokalizacja<input value={place} onChange={event => setPlace(event.target.value)} placeholder="np. Rutki Marszewice" required maxLength={120} /></label><label>Czas lotu (minuty)<input type="number" min="1" max="1440" step="1" value={duration} onChange={event => setDuration(event.target.value)} required /></label><div className="form-actions"><button className="primary-button compact" type="submit">{editingId !== null ? "Zapisz zmiany" : "Zapisz lot"}</button><button className="secondary-button form-cancel" type="button" onClick={() => {setShowForm(false);setEditingId(null);setPlace("");setDuration("20");}}>Anuluj</button></div></form>}
+            {flights.length ? <div className="table-wrap"><table><thead><tr><th>LOKALIZACJA</th><th>DATA</th><th>CZAS LOTU</th><th>STATUS</th><th>AKCJE</th></tr></thead><tbody>{flights.map(flight => <tr key={flight.id}><td><b>{flight.place}</b></td><td>{flight.date}</td><td>{flight.duration} min</td><td><span className="completed">{flight.status}</span></td><td><div className="row-actions"><button type="button" className="row-action" onClick={() => editFlight(flight)}>Edytuj</button><button type="button" className="row-action danger" onClick={() => deleteFlight(flight.id)}>Usuń</button></div></td></tr>)}</tbody></table></div> : <div className="empty-state">Dziennik jest pusty. Dodaj lot, aby utworzyć pierwszy wpis.</div>}
           </article>}
 
           {active !== "overview" && active !== "flights" && <article className="panel placeholder-panel"><div className="placeholder-icon">{nav.find(item => item[0] === active)?.[2]}</div><span className="eyebrow">MODUŁ W PRZYGOTOWANIU</span><h2>{section}</h2><p>Ten moduł nie jest jeszcze aktywny. Zostanie wdrożony w kolejnych etapach projektu.</p><button className="secondary-button" type="button" onClick={() => setActive("overview")}>Wróć do przeglądu</button></article>}
