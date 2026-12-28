@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 
 const MapPanel = dynamic(() => import("./components/MapPanel"), { ssr: false, loading: () => <div className="panel map-loading">Ładowanie mapy Polski…</div> });
+const SafetyPanel = dynamic(() => import("./components/SafetyPanel"), { ssr: false, loading: () => <div className="panel map-loading">Ładowanie listy kontroli…</div> });
 
 type Flight = { id: number; place: string; date: string; duration: number; status: string };
 const STORAGE_KEY = "skylog-ai-flights-v1";
@@ -12,6 +13,7 @@ const nav = [
   ["overview", "Przegląd", "◫"],
   ["flights", "Dziennik lotów", "✈"],
   ["map", "Mapa operacji", "⌖"],
+  ["safety", "Bezpieczeństwo lotu", "盾"],
   ["weather", "Pogoda", "☼"],
   ["media", "Centrum mediów", "▧"],
   ["copilot", "AI Copilot", "✳"]
@@ -171,7 +173,7 @@ export default function Home() {
             {flights.length ? <div className="table-wrap"><table><thead><tr><th>LOKALIZACJA</th><th>DATA</th><th>CZAS LOTU</th><th>STATUS</th><th>AKCJE</th></tr></thead><tbody>{flights.map(flight => <tr key={flight.id}><td><b>{flight.place}</b></td><td>{flight.date}</td><td>{flight.duration} min</td><td><span className="completed">{flight.status}</span></td><td><div className="row-actions"><button type="button" className="row-action" onClick={() => editFlight(flight)}>Edytuj</button><button type="button" className="row-action danger" onClick={() => deleteFlight(flight.id)}>Usuń</button></div></td></tr>)}</tbody></table></div> : <div className="empty-state">Dziennik jest pusty. Dodaj lot, aby utworzyć pierwszy wpis.</div>}
           </article>}
 
-          {active === "map" ? <article className="panel map-module-panel"><div className="panel-heading"><div><h2>Mapa operacyjna Polski</h2><p>Interaktywna mapa do planowania i zapisywania miejsc operacyjnych.</p></div><span className="map-live-badge"><i /> MAPA AKTYWNA</span></div><MapPanel /></article> : active !== "overview" && active !== "flights" && <article className="panel placeholder-panel"><div className="placeholder-icon">{nav.find(item => item[0] === active)?.[2]}</div><span className="eyebrow">MODUŁ W PRZYGOTOWANIU</span><h2>{section}</h2><p>Ten moduł zostanie wdrożony w kolejnych etapach projektu.</p><button className="secondary-button" type="button" onClick={() => setActive("overview")}>Wróć do przeglądu</button></article>}
+          {active === "safety" ? <article className="panel safety-module-panel"><div className="panel-heading"><div><h2>Kontrola przed lotem</h2><p>Lista pomocnicza i oficjalne źródła PAŻP.</p></div><span className="map-live-badge"><i /> PRE-FLIGHT</span></div><SafetyPanel /></article> : active === "map" ? <article className="panel map-module-panel"><div className="panel-heading"><div><h2>Mapa operacyjna Polski</h2><p>Interaktywna mapa do planowania i zapisywania miejsc operacyjnych.</p></div><span className="map-live-badge"><i /> MAPA AKTYWNA</span></div><MapPanel /></article> : active !== "overview" && active !== "flights" && active !== "safety" && <article className="panel placeholder-panel"><div className="placeholder-icon">{nav.find(item => item[0] === active)?.[2]}</div><span className="eyebrow">MODUŁ W PRZYGOTOWANIU</span><h2>{section}</h2><p>Ten moduł zostanie wdrożony w kolejnych etapach projektu.</p><button className="secondary-button" type="button" onClick={() => setActive("overview")}>Wróć do przeglądu</button></article>}
 
           <footer className="footer"><span>© {new Date().getFullYear()} SKYLOG AI. Wersja demonstracyjna.</span><span>BUILD 0.1.0 <i /> MVP</span></footer>
         </div>
