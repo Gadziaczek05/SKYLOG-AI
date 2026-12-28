@@ -50,7 +50,11 @@ export default function AccountPanel() {
     try {
       const supabase = createClient();
       const result = mode === "register"
-        ? await supabase.auth.signUp({ email: email.trim(), password })
+        ? await supabase.auth.signUp({
+            email: email.trim(),
+            password,
+            options: { emailRedirectTo: window.location.origin },
+          })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
       if (mode === "register" && !result.data.session) setMessage("Konto utworzone. Potwierdź adres e-mail, a następnie zaloguj się.");
