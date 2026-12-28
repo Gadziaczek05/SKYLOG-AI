@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -72,7 +70,6 @@ export default function CloudSyncProvider() {
     let disposed = false;
     let applyingCloud = false;
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
-    let pollTimer: ReturnType<typeof setInterval> | undefined;
     let lastCloudUpdate: string | null = null;
     let syncing = false;
     let pendingSave = false;
@@ -165,7 +162,7 @@ export default function CloudSyncProvider() {
       }
     });
 
-    pollTimer = setInterval(async () => {
+    const pollTimer = setInterval(async () => {
       if (!activeUserId || syncing || pendingSave) return;
       try {
         const cloud = await readCloud();
