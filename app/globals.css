@@ -116,3 +116,20 @@
 .location-stat{font-size:clamp(13px,1.7vw,21px);overflow-wrap:anywhere;letter-spacing:0}
 @media(max-width:850px){.flight-toolbar{justify-content:flex-start}.table-panel>.panel-heading{align-items:flex-start;flex-direction:column}}
 @media(max-width:680px){.flight-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.flight-toolbar>*{text-align:center;justify-content:center}.flight-toolbar .primary-button{grid-column:span 2}}
+
+.monthly-panel{margin-bottom:14px}
+.monthly-chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;min-height:180px;padding:12px 4px 2px}
+.monthly-column{display:grid;grid-template-rows:1fr auto auto;gap:7px;min-width:0;text-align:center}
+.monthly-bar-area{height:112px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #294158;background:linear-gradient(180deg,transparent,#0b1a2a)}
+.monthly-bar{width:min(42px,65%);min-height:0;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#42b4ff,#176bc3);box-shadow:0 0 16px #238ff033}
+.monthly-column b{font-size:10px;color:#b8cce0;text-transform:capitalize}
+.monthly-column small{font-size:8px;color:#748ba2}
+.battery-history{display:grid;gap:8px;margin-top:14px}
+.battery-entry{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #1d354b;border-radius:7px;background:#0c1b2b}
+.battery-entry>div:first-child{display:grid;gap:5px;flex:1;min-width:0}
+.battery-entry b{font-size:10px;color:#dceafa}
+.battery-entry small{font-size:9px;color:#8398ad;overflow-wrap:anywhere}
+.battery-levels{display:flex;align-items:center;gap:8px;color:#b9d5ed;font-size:10px;white-space:nowrap}
+.battery-levels strong{color:#55c99b;font-size:9px}
+.battery-levels i{color:#6e8aa4;font-style:normal}
+@media(max-width:680px){.monthly-chart{gap:6px;padding-inline:0}.monthly-bar-area{height:90px}.monthly-column small{font-size:7px}.battery-entry{align-items:flex-start;flex-wrap:wrap}.battery-entry>div:first-child{flex-basis:100%}.battery-levels{margin-right:auto}}
