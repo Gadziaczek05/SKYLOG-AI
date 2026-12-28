@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Place = { id: string; label: string; lat: number; lng: number };
+type Mission = { id: string; title: string; location: string; date: string; start: string };
+type Limits = { wind: number; gust: number; visibility: number; precipitation: number };
+const LIMITS_KEY = "skylog-ai-weather-limits-v1";
+const DEFAULT_LIMITS: Limits = { wind: 8, gust: 10, visibility: 500, precipitation: 30 };
 type WeatherData = {
   timezone?: string;
   current: Record<string, number | string | null>;
@@ -55,8 +59,32 @@ export default function WeatherPanel() {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [missionId, setMissionId] = useState("");
+  const [limits, setLimits] = useState<Limits>(DEFAULT_LIMITS);
+  const [showLimits, setShowLimits] = useState(false);
+  const [aircraftName, setAircraftName] = useState("Profil drona nieuzupełniony");
   const [updatedAt, setUpdatedAt] = useState("");
   const lastFetchRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      const savedMissions: unknown = JSON.parse(localStorage.getItem("skylog-ai-missions-v1") ?? "[]");
+      if (Array.isArray(savedMissions)) setMissions(savedMissions.filter((item): item is Mission => !!item && typeof item.id === "string" && typeof item.title === "string" && typeof item.date === "string" && typeof item.start === "string"));
+      const savedLimits: unknown = JSON.parse(localStorage.getItem(LIMITS_KEY) ?? "null");
+      if (savedLimits && typeof savedLimits === "object") setLimits({ ...DEFAULT_LIMITS, ...(savedLimits as Partial<Limits>) });
+      const aircraft: unknown = JSON.parse(localStorage.getItem("skylog-ai-aircraft-v1") ?? "null");
+      if (aircraft && typeof aircraft === "object" && typeof (aircraft as { model?: unknown }).model === "string") setAircraftName((aircraft as { model: string }).model);
+    } catch { /* safe defaults */ }
+  }, []);
+
+  function updateLimit(key: keyof Limits, value: string) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return;
+    const next = { ...limits, [key]: parsed };
+    setLimits(next);
+    try { localStorage.setItem(LIMITS_KEY, JSON.stringify(next)); } catch { /* keep in memory */ }
+  }
 
   const loadWeather = useCallback(async (point: Place) => {
     setLoading(true);
@@ -134,20 +162,43 @@ export default function WeatherPanel() {
   const rain = current ? currentNumber(current, "precipitation") : null;
   const code = current ? currentNumber(current, "weather_code") : null;
   const visibility = numberAt(weather?.hourly.visibility, 0);
+  const selectedMission = missions.find(item => item.id === missionId) ?? null;
+  const missionIndex = useMemo(() => {
+    if (!selectedMission || !weather?.hourly.time?.length) return 0;
+    const target = new Date(selectedMission.date + "T" + selectedMission.start + ":00").getTime();
+    let best = 0, delta = Number.POSITIVE_INFINITY;
+    weather.hourly.time.forEach((value, index) => {
+      if (typeof value !== "string") return;
+      const difference = Math.abs(new Date(value).getTime() - target);
+      if (difference < delta) { delta = difference; best = index; }
+    });
+    return best;
+  }, [selectedMission, weather]);
+  const assessment = useMemo(() => {
+    if (!weather) return null;
+    const h = weather.hourly;
+    const code = selectedMission ? numberAt(h.weather_code, missionIndex) : currentNumber(weather.current, "weather_code");
+    const windValue = selectedMission ? numberAt(h.wind_speed_10m, missionIndex) : currentNumber(weather.current, "wind_speed_10m");
+    const gustValue = selectedMission ? numberAt(h.wind_gusts_10m, missionIndex) : currentNumber(weather.current, "wind_gusts_10m");
+    const visibilityValue = numberAt(h.visibility, selectedMission ? missionIndex : 0);
+    const rainChance = numberAt(h.precipitation_probability, selectedMission ? missionIndex : 0);
+    const critical: string[] = [], warnings: string[] = [];
+    if (code !== null && [45, 48].includes(code)) critical.push("Prognozowana mgła lub ograniczona widzialność.");
+    if (code !== null && [95, 96, 99].includes(code)) critical.push("Prognozowana burza.");
+    if (code !== null && [65, 67, 75, 82, 86].includes(code)) critical.push("Prognozowane intensywne opady lub śnieg.");
+    if (windValue !== null && windValue > limits.wind) warnings.push("Wiatr " + windValue.toFixed(1) + " m/s przekracza Twój próg " + limits.wind.toFixed(1) + " m/s.");
+    if (gustValue !== null && gustValue > limits.gust) warnings.push("Porywy " + gustValue.toFixed(1) + " m/s przekraczają Twój próg " + limits.gust.toFixed(1) + " m/s.");
+    if (visibilityValue !== null && visibilityValue < limits.visibility) warnings.push("Widzialność jest niższa od ustawionego minimum.");
+    if (rainChance !== null && rainChance >= limits.precipitation) warnings.push("Prawdopodobieństwo opadu wynosi " + rainChance + "%.");
+    const level = critical.length || (windValue !== null && windValue > limits.wind * 1.35) || (gustValue !== null && gustValue > limits.gust * 1.25) ? "high" : warnings.length ? "medium" : "good";
+    return { level, wind: windValue, gust: gustValue, visibility: visibilityValue, rainChance, critical, warnings };
+  }, [weather, selectedMission, missionIndex, limits]);
   const advisory = useMemo(() => {
-    if (!current) return null;
-    const c = currentNumber(current, "weather_code");
-    const w = currentNumber(current, "wind_speed_10m");
-    const g = currentNumber(current, "wind_gusts_10m");
-    const p = currentNumber(current, "precipitation");
-    if ((c !== null && [95, 96, 99, 65, 67, 75, 82].includes(c)) || (g !== null && g >= 12) || (w !== null && w >= 10)) {
-      return { level: "high", title: "Niekorzystne warunki", detail: "Prognoza wskazuje silny wiatr, intensywne opady lub burzę. Rozważ rezygnację z lotu." };
-    }
-    if ((g !== null && g >= 8) || (w !== null && w >= 6) || (p !== null && p > 0) || (c !== null && [45, 48, 61, 63, 71, 73, 80, 81, 85, 86].includes(c))) {
-      return { level: "medium", title: "Zachowaj ostrożność", detail: "Warunki mogą ograniczać bezpieczne wykonywanie lotu. Sprawdź sytuację na miejscu i ograniczenia producenta." };
-    }
-    return { level: "good", title: "Wstępnie sprzyjające warunki", detail: "Prognoza nie wskazuje głównych sygnałów ostrzegawczych. Nadal wykonaj ocenę warunków bezpośrednio przed startem." };
-  }, [current]);
+    if (!assessment) return null;
+    if (assessment.level === "high") return { level: "high", title: "Wysokie ryzyko pogodowe", detail: "Prognoza zawiera istotne sygnały ostrzegawcze. Nie traktuj tego wyniku jako zgody na lot." };
+    if (assessment.level === "medium") return { level: "medium", title: "Warunki wymagają dodatkowej oceny", detail: "Co najmniej jeden parametr przekracza ustawiony próg operatora. Sprawdź warunki bezpośrednio na miejscu." };
+    return { level: "good", title: "Brak wykrytych przekroczeń progów", detail: "To wstępna analiza prognozy. Nie oznacza, że lot jest bezpieczny lub dozwolony." };
+  }, [assessment]);
 
   return <div className="weather-module">
     <div className="weather-search-row">
@@ -166,6 +217,23 @@ export default function WeatherPanel() {
     {weather && current && <>
       <div className="weather-current-heading"><div><span className="eyebrow">WARUNKI AKTUALNE</span><h2>{place}</h2><p>{weatherLabel(code)} · Aktualizacja {updatedAt} · auto co 10 min</p></div><div className="weather-temperature">{Math.round(currentNumber(current, "temperature_2m") ?? 0)}°</div></div>
       {advisory && <div className={"weather-advisory " + advisory.level}><div><b>{advisory.title}</b><p>{advisory.detail}</p></div><span>{advisory.level === "good" ? "OK" : advisory.level === "medium" ? "UWAGA" : "STOP"}</span></div>}
+      <section className="flight-assessment">
+        <div className="flight-assessment-head"><div><span className="eyebrow">SKYLOG FLIGHT CHECK</span><h3>Ocena warunków dla misji</h3><p>Profil sprzętu: {aircraftName}</p></div><button type="button" className="secondary-button" onClick={() => setShowLimits(value => !value)}>{showLimits ? "Ukryj progi" : "Ustaw progi"}</button></div>
+        <label className="assessment-mission">Analizowana misja
+          <select value={missionId} onChange={event => setMissionId(event.target.value)}><option value="">Warunki aktualne</option>{missions.map(item => <option key={item.id} value={item.id}>{item.title} · {item.date} {item.start}</option>)}</select>
+        </label>
+        {selectedMission && <p className="assessment-context">Lokalizacja planu: {selectedMission.location}. Termin: {selectedMission.date}, godz. {selectedMission.start}. Analiza wykorzystuje najbliższą dostępną godzinę prognozy.</p>}
+        {showLimits && <div className="assessment-limits">
+          <label>Maks. wiatr (m/s)<input type="number" min="1" max="30" step="0.5" value={limits.wind} onChange={event => updateLimit("wind", event.target.value)}/></label>
+          <label>Maks. porywy (m/s)<input type="number" min="1" max="35" step="0.5" value={limits.gust} onChange={event => updateLimit("gust", event.target.value)}/></label>
+          <label>Min. widzialność (m)<input type="number" min="100" max="10000" step="100" value={limits.visibility} onChange={event => updateLimit("visibility", event.target.value)}/></label>
+          <label>Próg opadu (%)<input type="number" min="0" max="100" step="5" value={limits.precipitation} onChange={event => updateLimit("precipitation", event.target.value)}/></label>
+        </div>}
+        {assessment && <><div className="assessment-values"><div><small>Wiatr</small><b>{assessment.wind === null ? "Brak danych" : assessment.wind.toFixed(1) + " m/s"}</b></div><div><small>Porywy</small><b>{assessment.gust === null ? "Brak danych" : assessment.gust.toFixed(1) + " m/s"}</b></div><div><small>Widzialność</small><b>{assessment.visibility === null ? "Brak danych" : (assessment.visibility / 1000).toFixed(2) + " km"}</b></div><div><small>Szansa opadu</small><b>{assessment.rainChance === null ? "Brak danych" : assessment.rainChance + "%"}</b></div></div>
+          {(assessment.critical.length > 0 || assessment.warnings.length > 0) ? <ul className="assessment-findings">{[...assessment.critical, ...assessment.warnings].map((item, index) => <li key={index}>{item}</li>)}</ul> : <p className="assessment-clear">Nie wykryto przekroczeń skonfigurowanych progów.</p>}
+        </>}
+        <p className="assessment-disclaimer">Progi są ustawieniami pomocniczymi operatora, a nie limitami producenta ani kryteriami prawnymi. Prognoza nie mierzy lokalnych turbulencji ani wiatru na wysokości lotu. Przed startem sprawdź warunki na miejscu, instrukcję DJI, stan baterii, przeszkody, VLOS i aktualne strefy w DroneTower. Ocena nie wydaje zgody na lot.</p>
+      </section>
       <div className="weather-metrics">
         <div><small>Wiatr</small><b>{wind === null ? "—" : wind.toFixed(1) + " m/s"}</b><span>{windDirection(currentNumber(current, "wind_direction_10m"))}</span></div>
         <div><small>Porywy</small><b>{gust === null ? "—" : gust.toFixed(1) + " m/s"}</b><span>maks. podmuchy</span></div>
