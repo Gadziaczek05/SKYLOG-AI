@@ -121,7 +121,7 @@ export default function Home() {
   }
 
   function exportBackup() {
-    const backup = { format: "SKYLOG-AI-BACKUP", version: 1, exportedAt: new Date().toISOString(), flights };
+    const backup = { format: "SKYLOG-AI-BACKUP", version: 2, exportedAt: new Date().toISOString(), flights, batteries };
     downloadFile("skylog-kopia-zapasowa.json", JSON.stringify(backup, null, 2), "application/json");
     setNotice("Utworzono kopię zapasową JSON.");
   }
