@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents, Popup } from "react-leaflet";
 import type { LatLng } from "leaflet";
 
-type SavedPoint = { id: string; name: string; lat: number; lng: number; createdAt: string };
+type PointCategory = "start" | "landing" | "photo" | "other";
+type SavedPoint = { id: string; name: string; lat: number; lng: number; category: PointCategory; createdAt: string };
 const POINTS_KEY = "skylog-ai-map-points-v1";
 const POLAND_CENTER: [number, number] = [52.1, 19.4];
+const CATEGORIES: { id: PointCategory; label: string; color: string }[] = [
+  { id: "start", label: "Miejsce startu", color: "#238ff0" },
+  { id: "landing", label: "Miejsce lądowania", color: "#35c99a" },
+  { id: "photo", label: "Lokalizacja fotograficzna", color: "#b28cff" },
+  { id: "other", label: "Inne miejsce", color: "#f0a64b" },
+];
+
+function isSavedPoint(value: unknown): value is SavedPoint {
+  if (!value || typeof value !== "object") return false;
+  const point = value as Record<string, unknown>;
+  return typeof point.id === "string" && typeof point.name === "string" &&
+    typeof point.lat === "number" && Number.isFinite(point.lat) &&
+    typeof point.lng === "number" && Number.isFinite(point.lng);
+}
 
 function MapClickHandler({ onPick }: { onPick: (point: LatLng) => void }) {
   useMapEvents({ click(event) { onPick(event.latlng); } });
@@ -24,6 +39,8 @@ export default function MapPanel() {
   const [ready, setReady] = useState(false);
   const [picked, setPicked] = useState<[number, number] | null>(null);
   const [name, setName] = useState("");
+  const [category, setCategory] = useState<PointCategory>("start");
+  const [filter, setFilter] = useState<PointCategory | "all">("all");
   const [myPosition, setMyPosition] = useState<[number, number] | null>(null);
   const [message, setMessage] = useState("");
 
@@ -32,15 +49,26 @@ export default function MapPanel() {
       const raw = window.localStorage.getItem(POINTS_KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed)) setPoints(parsed as SavedPoint[]);
+        if (Array.isArray(parsed)) {
+          setPoints(parsed.filter(isSavedPoint).map(point => ({
+            ...point,
+            category: CATEGORIES.some(item => item.id === (point as SavedPoint).category)
+              ? (point as SavedPoint).category : "other",
+            createdAt: typeof point.createdAt === "string" ? point.createdAt : new Date().toISOString(),
+          })));
+        }
       }
     } catch { setMessage("Nie udało się odczytać zapisanych punktów."); }
     finally { setReady(true); }
   }, []);
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem(POINTS_KEY, JSON.stringify(points));
+    if (!ready) return;
+    try { window.localStorage.setItem(POINTS_KEY, JSON.stringify(points)); }
+    catch { setMessage("Brak miejsca na zapis punktów w pamięci przeglądarki."); }
   }, [points, ready]);
+
+  const visiblePoints = useMemo(() => filter === "all" ? points : points.filter(point => point.category === filter), [filter, points]);
 
   function locateMe() {
     if (!navigator.geolocation) { setMessage("Ta przeglądarka nie udostępnia lokalizacji."); return; }
@@ -55,15 +83,24 @@ export default function MapPanel() {
   function savePoint() {
     const clean = name.trim();
     if (!picked || !clean) return;
-    setPoints(current => [{ id: crypto.randomUUID(), name: clean, lat: picked[0], lng: picked[1], createdAt: new Date().toISOString() }, ...current]);
+    setPoints(current => [{ id: crypto.randomUUID(), name: clean, lat: picked[0], lng: picked[1], category, createdAt: new Date().toISOString() }, ...current]);
     setPicked(null);
     setName("");
+    setCategory("start");
     setMessage("Punkt zapisany lokalnie na tym urządzeniu.");
   }
 
   function removePoint(id: string) {
     setPoints(current => current.filter(point => point.id !== id));
     setMessage("Punkt usunięty.");
+  }
+
+  function categoryLabel(id: PointCategory) {
+    return CATEGORIES.find(item => item.id === id)?.label ?? "Inne miejsce";
+  }
+
+  function categoryColor(id: PointCategory) {
+    return CATEGORIES.find(item => item.id === id)?.color ?? "#f0a64b";
   }
 
   return (
@@ -75,6 +112,9 @@ export default function MapPanel() {
       {picked && <form className="map-add-form" onSubmit={event => { event.preventDefault(); savePoint(); }}>
         <div><b>Nowy punkt</b><small>{picked[0].toFixed(5)}, {picked[1].toFixed(5)}</small></div>
         <input aria-label="Nazwa punktu" value={name} onChange={event => setName(event.target.value)} placeholder="np. Miejsce startu" maxLength={80} required />
+        <select aria-label="Kategoria punktu" value={category} onChange={event => setCategory(event.target.value as PointCategory)}>
+          {CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
         <button className="primary-button compact" type="submit">Zapisz punkt</button>
         <button className="secondary-button compact" type="button" onClick={() => setPicked(null)}>Anuluj</button>
       </form>}
@@ -85,13 +125,15 @@ export default function MapPanel() {
           <MapClickHandler onPick={point => { setPicked([point.lat, point.lng]); setName(""); }} />
           <LocateControl position={myPosition} />
           {myPosition && <CircleMarker center={myPosition} radius={8} pathOptions={{ color: "#b8e6ff", fillColor: "#299cff", fillOpacity: 0.95, weight: 3 }}><Popup>Twoja aktualna pozycja GPS</Popup></CircleMarker>}
-          {points.map(point => <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#a9eaff", fillColor: "#238ff0", fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span><button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>)}
+          {visiblePoints.map(point => <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#d7eaff", fillColor: categoryColor(point.category), fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{categoryLabel(point.category)}</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span><button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>)}
         </MapContainer>
       </div>
       <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów</span><span>Podkład: CARTO Dark / OpenStreetMap</span></div>
       <div className="map-points-list">
-        <div className="map-list-heading"><b>Zapisane punkty</b><small>Widoczne tylko na tym urządzeniu</small></div>
-        {points.length ? points.map(point => <div className="map-point-row" key={point.id}><span className="map-point-symbol">⌖</span><div><b>{point.name}</b><small>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</small></div><button type="button" className="row-action danger" onClick={() => removePoint(point.id)}>Usuń</button></div>) : <div className="empty-state">Brak punktów. Kliknij wybrane miejsce na mapie, aby dodać pierwszy punkt.</div>}
+        <div className="map-list-heading"><div><b>Zapisane punkty</b><small>Widoczne tylko na tym urządzeniu</small></div>
+          <select aria-label="Filtr kategorii punktów" value={filter} onChange={event => setFilter(event.target.value as PointCategory | "all")}><option value="all">Wszystkie kategorie</option>{CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+        </div>
+        {visiblePoints.length ? visiblePoints.map(point => <div className="map-point-row" key={point.id}><span className="map-point-symbol" style={{ color: categoryColor(point.category) }}>⌖</span><div><b>{point.name}</b><small>{categoryLabel(point.category)} · {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</small></div><button type="button" className="row-action danger" onClick={() => removePoint(point.id)}>Usuń</button></div>) : <div className="empty-state">{points.length ? "Brak punktów w wybranej kategorii." : "Brak punktów. Kliknij wybrane miejsce na mapie, aby dodać pierwszy punkt."}</div>}
       </div>
       <p className="map-disclaimer">Mapa służy do planowania i zapisywania miejsc. Nie przedstawia aktualnych stref geograficznych ani zezwoleń na lot. Przed każdym lotem sprawdź obowiązujące ograniczenia w oficjalnych źródłach PAŻP.</p>
     </section>
