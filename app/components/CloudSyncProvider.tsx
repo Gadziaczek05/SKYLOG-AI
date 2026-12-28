@@ -52,6 +52,11 @@ async function writeCloud() {
   return result;
 }
 
+function sameData(payload: Record<string, unknown>) {
+  const local = readData();
+  return DATA_KEYS.every(key => JSON.stringify(local[key] ?? null) === JSON.stringify(payload[key] ?? null));
+}
+
 function applyCloud(payload: Record<string, unknown>) {
   for (const key of DATA_KEYS) {
     const value = payload[key];
@@ -84,12 +89,16 @@ export default function CloudSyncProvider() {
         const cloud = await readCloud();
         if (disposed || activeUserId !== userId) return;
         if (cloud.payload) {
-          applyingCloud = true;
-          applyCloud(cloud.payload);
-          applyingCloud = false;
           lastCloudUpdate = cloud.updatedAt ?? null;
-          announce("Dane pobrane z chmury");
-          window.location.reload();
+          if (!sameData(cloud.payload)) {
+            applyingCloud = true;
+            applyCloud(cloud.payload);
+            applyingCloud = false;
+            announce("Dane pobrane z chmury");
+            window.location.reload();
+          } else {
+            announce("Dane są aktualne");
+          }
         } else {
           const saved = await writeCloud();
           lastCloudUpdate = saved.updatedAt ?? null;
@@ -108,7 +117,7 @@ export default function CloudSyncProvider() {
       pendingSave = true;
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
-        if (syncing) return;
+        if (syncing) { pendingSave = true; return; }
         syncing = true;
         pendingSave = false;
         announce("Zapisywanie zmian w chmurze…");
