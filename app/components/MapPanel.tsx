@@ -29,6 +29,26 @@ function MapClickHandler({ onPick }: { onPick: (point: LatLng) => void }) {
   return null;
 }
 
+function MapSizeFix() {
+  const map = useMap();
+  useEffect(() => {
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      map.invalidateSize({ pan: false });
+      secondFrame = window.requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    });
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    const container = map.getContainer();
+    if (container.parentElement) observer.observe(container.parentElement);
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+      observer.disconnect();
+    };
+  }, [map]);
+  return null;
+}
+
 function LocateControl({ position }: { position: [number, number] | null }) {
   const map = useMap();
   useEffect(() => { if (position) map.flyTo(position, 13, { duration: 1.2 }); }, [map, position]);
@@ -48,6 +68,8 @@ export default function MapPanel() {
   const [searchText, setSearchText] = useState("");
   const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [tileFallback, setTileFallback] = useState(false);
+  const [tileError, setTileError] = useState(false);
 
   useEffect(() => {
     try {
@@ -188,15 +210,42 @@ export default function MapPanel() {
       </form>}
       {message && <div className="map-message" role="status">{message}</div>}
       <div className="live-map">
-        <MapContainer center={POLAND_CENTER} zoom={6} minZoom={5} maxZoom={18} maxBounds={[[48.5, 13.5], [56.5, 25.5]]} maxBoundsViscosity={0.75} scrollWheelZoom>
-          <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+        <MapContainer
+          center={POLAND_CENTER}
+          zoom={6}
+          minZoom={5}
+          maxZoom={18}
+          maxBounds={[[48.5, 13.5], [56.5, 25.5]]}
+          maxBoundsViscosity={0.75}
+          scrollWheelZoom
+          style={{ height: "100%", width: "100%", minHeight: "350px" }}
+        >
+          <MapSizeFix />
+          <TileLayer
+            key={tileFallback ? "osm-fallback" : "carto-dark"}
+            attribution={tileFallback
+              ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}
+            url={tileFallback
+              ? "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"}
+            eventHandlers={{
+              tileerror: () => {
+                if (!tileFallback) setTileFallback(true);
+                else setTileError(true);
+              },
+              tileload: () => setTileError(false),
+            }}
+          />
           <MapClickHandler onPick={point => { setPicked([point.lat, point.lng]); setName(""); }} />
           <LocateControl position={focusPosition} />
           {myPosition && <CircleMarker center={myPosition} radius={8} pathOptions={{ color: "#b8e6ff", fillColor: "#299cff", fillOpacity: 0.95, weight: 3 }}><Popup>Twoja aktualna pozycja GPS</Popup></CircleMarker>}
           {visiblePoints.map(point => <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#d7eaff", fillColor: categoryColor(point.category), fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{categoryLabel(point.category)}</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span><button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>)}
         </MapContainer>
       </div>
-      <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów</span><span>Podkład: CARTO Dark / OpenStreetMap</span></div>
+      {tileError && <div className="map-message" role="status">Nie udało się pobrać mapy z serwerów kafelków. Sprawdź połączenie internetowe lub spróbuj ponownie.</div>}
+      {tileFallback && !tileError && <div className="map-message" role="status">Używam zapasowego podkładu OpenStreetMap.</div>}
+      <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów</span><span>Podkład: {tileFallback ? "OpenStreetMap" : "CARTO Dark"}</span></div>
       <div className="map-points-list">
         <div className="map-list-heading"><div><b>Zapisane punkty</b><small>Widoczne tylko na tym urządzeniu</small></div>
           <select aria-label="Filtr kategorii punktów" value={filter} onChange={event => setFilter(event.target.value as PointCategory | "all")}><option value="all">Wszystkie kategorie</option>{CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
