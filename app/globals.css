@@ -344,3 +344,25 @@
 .account-message{margin:0;padding:11px 13px;border:1px solid #31516d;border-radius:7px;background:#0d2234;color:#b9d8ef;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
 .account-security{margin:0;color:#778fa5;font-size:9px;line-height:1.6}
 @media(max-width:680px){.account-module-panel{padding:12px}.account-user{flex-wrap:wrap}.account-user button{margin-left:51px}.account-actions{display:grid;grid-template-columns:1fr}.account-actions button{width:100%}.account-form{padding:12px}}
+
+
+.account-sync-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 13px 15px;
+  border: 1px solid rgba(93, 164, 220, .24);
+  border-radius: 12px;
+  background: rgba(17, 47, 72, .55);
+  color: #c6d9e9;
+  font-size: .9rem;
+}
+.account-sync-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #35c58b;
+  box-shadow: 0 0 12px rgba(53, 197, 139, .55);
+}
