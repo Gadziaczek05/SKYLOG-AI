@@ -5,6 +5,7 @@ import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents, Popup } fr
 import type { LatLng } from "leaflet";
 
 type PointCategory = "start" | "landing" | "photo" | "other";
+type PlaceResult = { id: string; label: string; lat: number; lng: number; };
 type SavedPoint = { id: string; name: string; lat: number; lng: number; category: PointCategory; createdAt: string };
 const POINTS_KEY = "skylog-ai-map-points-v1";
 const POLAND_CENTER: [number, number] = [52.1, 19.4];
@@ -43,6 +44,9 @@ export default function MapPanel() {
   const [filter, setFilter] = useState<PointCategory | "all">("all");
   const [myPosition, setMyPosition] = useState<[number, number] | null>(null);
   const [message, setMessage] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     try {
@@ -69,6 +73,58 @@ export default function MapPanel() {
   }, [points, ready]);
 
   const visiblePoints = useMemo(() => filter === "all" ? points : points.filter(point => point.category === filter), [filter, points]);
+
+  async function searchPlaces(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = searchText.trim();
+    if (query.length < 2) {
+      setMessage("Wpisz co najmniej 2 znaki nazwy miejscowości lub adresu.");
+      return;
+    }
+    setSearching(true);
+    setSearchResults([]);
+    setMessage("");
+    try {
+      const params = new URLSearchParams({ q: query, limit: "6", lang: "pl", lat: "52.1", lon: "19.4" });
+      const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("search");
+      const data: unknown = await response.json();
+      if (!data || typeof data !== "object" || !("features" in data) || !Array.isArray(data.features)) {
+        throw new Error("format");
+      }
+      const results = data.features.flatMap((feature: unknown, index: number): PlaceResult[] => {
+        if (!feature || typeof feature !== "object" || !("geometry" in feature) || !("properties" in feature)) return [];
+        const geometry = feature.geometry;
+        const properties = feature.properties;
+        if (!geometry || typeof geometry !== "object" || !("coordinates" in geometry) || !Array.isArray(geometry.coordinates)) return [];
+        const coordinates = geometry.coordinates;
+        const lng = coordinates[0];
+        const lat = coordinates[1];
+        if (typeof lat !== "number" || typeof lng !== "number" || lat < 48.5 || lat > 56.5 || lng < 13.5 || lng > 25.5) return [];
+        const props = properties && typeof properties === "object" ? properties as Record<string, unknown> : {};
+        const label = [props.name, props.street, props.housenumber, props.postcode, props.city, props.state]
+          .filter((part): part is string => typeof part === "string" && part.length > 0)
+          .filter((part, position, all) => all.indexOf(part) === position)
+          .join(", ");
+        return label ? [{ id: String(index) + "-" + label, label, lat, lng }] : [];
+      });
+      setSearchResults(results);
+      if (!results.length) setMessage("Nie znaleziono miejsc w Polsce. Spróbuj podać pełniejszą nazwę.");
+    } catch {
+      setMessage("Wyszukiwarka jest chwilowo niedostępna. Spróbuj ponownie za moment.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function chooseSearchResult(result: PlaceResult) {
+    setMyPosition([result.lat, result.lng]);
+    setSearchResults([]);
+    setSearchText(result.label);
+    setMessage(`Wybrano: ${result.label}. Możesz teraz dodać punkt na mapie.`);
+  }
 
   function locateMe() {
     if (!navigator.geolocation) { setMessage("Ta przeglądarka nie udostępnia lokalizacji."); return; }
@@ -105,6 +161,17 @@ export default function MapPanel() {
 
   return (
     <section className="map-workspace">
+      <form className="map-search" onSubmit={searchPlaces}>
+        <label htmlFor="place-search">Wyszukaj miejscowość lub adres</label>
+        <div className="map-search-controls">
+          <input id="place-search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="np. Siedlce, Ciechanów, ulica…" maxLength={120} />
+          <button type="submit" className="primary-button compact" disabled={searching}>{searching ? "Szukam…" : "Szukaj"}</button>
+        </div>
+        {searchResults.length > 0 && <div className="map-search-results" role="listbox" aria-label="Wyniki wyszukiwania">
+          {searchResults.map(result => <button type="button" key={result.id} role="option" aria-selected={false} onClick={() => chooseSearchResult(result)}><b>{result.label}</b><small>{result.lat.toFixed(5)}, {result.lng.toFixed(5)}</small></button>)}
+        </div>}
+        <small className="map-search-attribution">Wyniki wyszukiwania: Photon / OpenStreetMap.</small>
+      </form>
       <div className="map-toolbar">
         <div><b>Mapa Polski</b><small>Wybierz miejsce na mapie, aby dodać punkt operacyjny.</small></div>
         <button type="button" className="secondary-button map-locate" onClick={locateMe}>◎ Moja pozycja</button>
