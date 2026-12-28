@@ -16,6 +16,7 @@ const checks = [
 export default function SafetyPanel() {
   const [done, setDone] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     try {
@@ -39,6 +40,20 @@ export default function SafetyPanel() {
 
   const complete = done.length === checks.length;
 
+  function approveAndReset() {
+    if (!complete) return;
+    try {
+      localStorage.setItem("skylog-ai-preflight-last-approved-v1", new Date().toISOString());
+    } catch { /* approval still works for this session */ }
+    setDone([]);
+    setNotice("Kontrola zatwierdzona. Lista została wyczyszczona i jest gotowa do następnego lotu.");
+  }
+
+  function resetChecklist() {
+    setDone([]);
+    setNotice("Lista została wyczyszczona. Możesz rozpocząć kontrolę od nowa.");
+  }
+
   return (
     <section className="safety-workspace">
       <div className="safety-status">
@@ -58,7 +73,9 @@ export default function SafetyPanel() {
         <a href="https://www.pansa.pl/strefy-geograficzne/" target="_blank" rel="noreferrer"><b>Zasady stref geograficznych</b><small>Oficjalne informacje PAŻP ↗</small></a>
       </div>
       <div className="safety-warning"><b>Ważne</b><p>Ta lista jest pomocnicza i nie ocenia legalności lotu. SKYLOG AI nie pobiera jeszcze oficjalnych danych o aktywnych strefach i nie zastępuje DroneTower. Przestrzeń powietrzna jest dynamiczna. Ostateczną weryfikację wykonaj bezpośrednio w systemach PAŻP przed każdym lotem.</p></div>
-      <button type="button" className="secondary-button safety-reset" onClick={() => setDone([])}>Wyczyść listę przed kolejnym lotem</button>
+      {notice && <p className="safety-notice" role="status">{notice}</p>}
+      {complete && <button type="button" className="primary-button safety-approve" onClick={approveAndReset}>Zatwierdź kontrolę i wyczyść listę</button>}
+      <button type="button" className="secondary-button safety-reset" onClick={resetChecklist}>Rozpocznij kontrolę od nowa</button>
     </section>
   );
 }
