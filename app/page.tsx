@@ -120,35 +120,123 @@ export default function Home() {
     setNotice("Wyeksportowano dziennik do CSV.");
   }
 
+  const BACKUP_KEYS = [
+    STORAGE_KEY,
+    BATTERY_KEY,
+    "skylog-ai-map-points-v1",
+    "skylog-ai-preflight-v1",
+    "skylog-ai-aircraft-v1",
+    "skylog-ai-missions-v1"
+  ] as const;
+
   function exportBackup() {
-    const backup = { format: "SKYLOG-AI-BACKUP", version: 2, exportedAt: new Date().toISOString(), flights, batteries };
-    downloadFile("skylog-kopia-zapasowa.json", JSON.stringify(backup, null, 2), "application/json");
-    setNotice("Utworzono kopię zapasową JSON.");
+    const data: Record<string, unknown> = {};
+    for (const key of BACKUP_KEYS) {
+      const raw = window.localStorage.getItem(key);
+      if (raw === null) {
+        data[key] = null;
+        continue;
+      }
+      try { data[key] = JSON.parse(raw); }
+      catch { setNotice("Nie można utworzyć kopii. Wykryto uszkodzone dane: " + key); return; }
+    }
+    const backup = {
+      format: "SKYLOG-AI-BACKUP",
+      version: 3,
+      exportedAt: new Date().toISOString(),
+      data
+    };
+    downloadFile("skylog-pelna-kopia-zapasowa.json", JSON.stringify(backup, null, 2), "application/json");
+    setNotice("Utworzono pełną kopię danych SKYLOG AI.");
   }
 
   function importBackup(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice("Plik kopii jest za duży. Maksymalny rozmiar to 5 MB.");
+      event.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed: unknown = JSON.parse(String(reader.result));
-        const records = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" && "flights" in parsed ? (parsed as { flights: unknown }).flights : null;
-        if (!Array.isArray(records) || !records.every(item => item && typeof item === "object" && typeof item.place === "string" && typeof item.date === "string" && Number.isFinite(item.duration) && item.duration > 0 && typeof item.status === "string")) throw new Error("Nieprawidłowy format");
-        const normalized = records.map((item, index) => ({ id: Number.isFinite(item.id) ? item.id : Date.now() + index, place: item.place.slice(0, 120), date: item.date, duration: Math.min(1440, Math.round(item.duration)), status: item.status }));
-        if (!window.confirm("Import zastąpi obecny dziennik. Kontynuować?")) return;
-        setFlights(normalized);
-        const backupObject = parsed as { batteries?: unknown };
-        if (Array.isArray(backupObject.batteries)) setBatteries(backupObject.batteries as BatteryEntry[]);
-        setNotice("Zaimportowano dziennik i dostępne dane akumulatorów.");
+        if (!parsed || typeof parsed !== "object") throw new Error("Nieprawidłowy format");
+        const backup = parsed as Record<string, unknown>;
+        const isLegacyArray = Array.isArray(parsed);
+        const isVersionTwo = backup.format === "SKYLOG-AI-BACKUP" && backup.version === 2;
+        const isVersionThree = backup.format === "SKYLOG-AI-BACKUP" && backup.version === 3;
+        const isFlightList = (value: unknown): value is Flight[] =>
+          Array.isArray(value) && value.every(item =>
+            item && typeof item === "object" &&
+            typeof (item as Flight).place === "string" &&
+            typeof (item as Flight).date === "string" &&
+            Number.isFinite((item as Flight).duration) &&
+            (item as Flight).duration > 0 &&
+            typeof (item as Flight).status === "string"
+          );
+        const normalizeFlights = (value: Flight[]) => value.map((item, index) => ({
+          id: Number.isFinite(item.id) ? item.id : Date.now() + index,
+          place: item.place.slice(0, 120),
+          date: item.date,
+          duration: Math.min(1440, Math.round(item.duration)),
+          status: item.status.slice(0, 60)
+        }));
+        const nextValues: Record<string, unknown> = {};
+        if (isVersionThree) {
+          if (!backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) throw new Error("Brak sekcji danych");
+          const data = backup.data as Record<string, unknown>;
+          for (const key of BACKUP_KEYS) {
+            const value = data[key];
+            if (value === undefined || value === null) { nextValues[key] = null; continue; }
+            if (key === STORAGE_KEY) {
+              if (!isFlightList(value)) throw new Error("Nieprawidłowy dziennik lotów");
+              nextValues[key] = normalizeFlights(value);
+            } else if (key === BATTERY_KEY) {
+              if (!Array.isArray(value) || !value.every(item => item && typeof item === "object" && typeof item.battery === "string" && typeof item.date === "string" && Number.isInteger(item.before) && Number.isInteger(item.after) && item.before >= 0 && item.before <= 100 && item.after >= 0 && item.after <= item.before)) throw new Error("Nieprawidłowa historia akumulatorów");
+              nextValues[key] = value;
+            } else if (key === "skylog-ai-preflight-v1") {
+              if (!Array.isArray(value) || !value.every(item => typeof item === "string")) throw new Error("Nieprawidłowa lista kontroli");
+              nextValues[key] = value;
+            } else if (key === "skylog-ai-aircraft-v1") {
+              if (typeof value !== "object" || Array.isArray(value)) throw new Error("Nieprawidłowy profil drona");
+              nextValues[key] = value;
+            } else if (!Array.isArray(value)) {
+              throw new Error("Nieprawidłowe dane modułu");
+            } else {
+              nextValues[key] = value;
+            }
+          }
+        } else {
+          const flightsValue = isLegacyArray ? parsed : backup.flights;
+          if (!isFlightList(flightsValue)) throw new Error("Nieprawidłowy dziennik lotów");
+          nextValues[STORAGE_KEY] = normalizeFlights(flightsValue);
+          if (!isLegacyArray && backup.batteries !== undefined) {
+            if (!Array.isArray(backup.batteries) || !backup.batteries.every(item => item && typeof item === "object" && typeof item.battery === "string" && typeof item.date === "string" && Number.isInteger(item.before) && Number.isInteger(item.after) && item.before >= 0 && item.before <= 100 && item.after >= 0 && item.after <= item.before)) throw new Error("Nieprawidłowa historia akumulatorów");
+            nextValues[BATTERY_KEY] = backup.batteries;
+          }
+          if (!isLegacyArray && !isVersionTwo && backup.format !== "SKYLOG-AI-BACKUP") throw new Error("Nieznany format kopii");
+        }
+        if (!window.confirm("Import zastąpi dane modułów zawartych w kopii na tym urządzeniu. Przed importem warto pobrać aktualną kopię. Kontynuować?")) return;
+        for (const [key, value] of Object.entries(nextValues)) {
+          if (value === null) window.localStorage.removeItem(key);
+          else window.localStorage.setItem(key, JSON.stringify(value));
+        }
+        window.location.reload();
       } catch {
-        setNotice("Nie udało się zaimportować pliku. Sprawdź, czy to kopia SKYLOG AI.");
+        setNotice("Nie udało się zaimportować kopii. Plik jest nieprawidłowy lub zawiera uszkodzone dane.");
       } finally {
         event.target.value = "";
       }
     };
+    reader.onerror = () => {
+      setNotice("Nie udało się odczytać wybranego pliku.");
+      event.target.value = "";
+    };
     reader.readAsText(file);
   }
+
   const section = nav.find(([id]) => id === active)?.[1] ?? "Przegląd";
   const today = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 
