@@ -7,7 +7,7 @@ import type { LatLng } from "leaflet";
 type PointCategory = "start" | "landing" | "photo" | "other";
 type PlaceResult = { id: string; label: string; lat: number; lng: number; };
 type SavedPoint = { id: string; name: string; lat: number; lng: number; category: PointCategory; createdAt: string };
-type FlightReference = { id: number; place: string; date: string; duration: number; status: string };
+type FlightReference = { id: number; place: string; date: string; duration: number; status: string; lat?: number; lng?: number };
 const FLIGHTS_KEY = "skylog-ai-flights-v1";
 const MAP_FOCUS_KEY = "skylog-ai-map-focus-v1";
 function normalizePlace(value: string) { return value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\s+/g, " "); }
@@ -82,7 +82,7 @@ export default function MapPanel() {
       const savedFlights = window.localStorage.getItem(FLIGHTS_KEY);
       if (savedFlights) {
         const parsedFlights: unknown = JSON.parse(savedFlights);
-        if (Array.isArray(parsedFlights)) setFlights(parsedFlights.filter((item): item is FlightReference => !!item && typeof item === "object" && typeof item.place === "string" && typeof item.date === "string" && Number.isFinite(item.duration)));
+        if (Array.isArray(parsedFlights)) setFlights(parsedFlights.filter((item): item is FlightReference => !!item && typeof item === "object" && typeof item.place === "string" && typeof item.date === "string" && Number.isFinite(item.duration)).map(item => ({ ...item, ...(Number.isFinite(item.lat) && Number.isFinite(item.lng) ? { lat: item.lat, lng: item.lng } : {}) })));
       }
       const pendingFocus = window.localStorage.getItem(MAP_FOCUS_KEY);
       if (pendingFocus) {
@@ -242,6 +242,7 @@ export default function MapPanel() {
           <MapClickHandler onPick={point => { setPicked([point.lat, point.lng]); setName(""); }} />
           <LocateControl position={focusPosition} />
           {myPosition && <CircleMarker center={myPosition} radius={8} pathOptions={{ color: "#b8e6ff", fillColor: "#299cff", fillOpacity: 0.95, weight: 3 }}><Popup>Twoja aktualna pozycja GPS</Popup></CircleMarker>}
+          {flights.filter(flight => Number.isFinite(flight.lat) && Number.isFinite(flight.lng)).map(flight => <CircleMarker key={"flight-" + flight.id} center={[flight.lat as number, flight.lng as number]} radius={9} pathOptions={{ color: "#e7f8ff", fillColor: "#20c7e8", fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>Lot: {flight.place}</b><span>{flight.date} · {flight.duration} min</span><span>{(flight.lat as number).toFixed(5)}, {(flight.lng as number).toFixed(5)}</span><span>Pozycja GPS zapisana z rejestracją lotu</span></div></Popup></CircleMarker>)}
           {visiblePoints.map(point => {
             const relatedFlights = flights.filter(flight => normalizePlace(flight.place) === normalizePlace(point.name));
             return <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#d7eaff", fillColor: categoryColor(point.category), fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{categoryLabel(point.category)}</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span>{relatedFlights.length > 0 && <div className="map-related-flights"><b>Powiązane loty ({relatedFlights.length})</b>{relatedFlights.map(flight => <span key={flight.id}>{flight.date} · {flight.duration} min · {flight.status}</span>)}</div>}<button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>;
@@ -249,7 +250,7 @@ export default function MapPanel() {
         </MapContainer>
       </div>
       {tileError && <div className="map-message" role="status">Nie udało się pobrać mapy z serwerów kafelków. Sprawdź połączenie internetowe lub spróbuj ponownie.</div>}
-      <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów</span><span>Podkład: {mapLayer === "satellite" ? "Satelitarny Esri" : "OpenStreetMap"}</span></div>
+      <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów · {flights.filter(flight => Number.isFinite(flight.lat) && Number.isFinite(flight.lng)).length} lotów z GPS</span><span>Podkład: {mapLayer === "satellite" ? "Satelitarny Esri" : "OpenStreetMap"}</span></div>
       <div className="map-points-list">
         <div className="map-list-heading"><div><b>Zapisane punkty</b><small>Widoczne tylko na tym urządzeniu</small></div>
           <select aria-label="Filtr kategorii punktów" value={filter} onChange={event => setFilter(event.target.value as PointCategory | "all")}><option value="all">Wszystkie kategorie</option>{CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
