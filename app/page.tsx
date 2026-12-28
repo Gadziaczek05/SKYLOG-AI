@@ -138,7 +138,9 @@ export default function Home() {
         const normalized = records.map((item, index) => ({ id: Number.isFinite(item.id) ? item.id : Date.now() + index, place: item.place.slice(0, 120), date: item.date, duration: Math.min(1440, Math.round(item.duration)), status: item.status }));
         if (!window.confirm("Import zastąpi obecny dziennik. Kontynuować?")) return;
         setFlights(normalized);
-        setNotice("Zaimportowano kopię dziennika lotów.");
+        const backupObject = parsed as { batteries?: unknown };
+        if (Array.isArray(backupObject.batteries)) setBatteries(backupObject.batteries as BatteryEntry[]);
+        setNotice("Zaimportowano dziennik i dostępne dane akumulatorów.");
       } catch {
         setNotice("Nie udało się zaimportować pliku. Sprawdź, czy to kopia SKYLOG AI.");
       } finally {
