@@ -219,3 +219,12 @@
   .main-panel,.content{position:relative;z-index:1}
   .live-map,.live-map .leaflet-container{position:relative;z-index:0}
 }
+
+.map-toolbar-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.map-layer-switch{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid #29445d;border-radius:7px;background:#091827}
+.map-layer-switch button{border:0;border-radius:5px;background:transparent;color:#91a7bc;padding:8px 10px;font-size:9px;font-weight:600;white-space:nowrap}
+.map-layer-switch button.active{background:#1b5b91;color:#f0f8ff;box-shadow:0 1px 5px #0005}
+@media(max-width:680px){
+  .map-toolbar-actions{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+  .map-layer-switch button{padding:8px 9px}
+}
