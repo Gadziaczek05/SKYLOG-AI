@@ -53,7 +53,7 @@ export default function SafetyPanel() {
         </label>)}
       </div>
       <div className="safety-links">
-        <a href="https://dronetower.pansa.pl/" target="_blank" rel="noreferrer"><b>DroneTower</b><small>Sprawdzenie warunków i zgłoszenie lotu ↗</small></a>
+        <a href="https://play.google.com/store/apps/details?id=pl.pansa.dronetower" target="_blank" rel="noopener noreferrer"><b>DroneTower</b><small>Otwórz oficjalną aplikację PAŻP w Google Play ↗</small></a>
         <a href="https://dronemap.pansa.pl/" target="_blank" rel="noreferrer"><b>DroneMap</b><small>Mapa stref geograficznych PAŻP ↗</small></a>
         <a href="https://www.pansa.pl/strefy-geograficzne/" target="_blank" rel="noreferrer"><b>Zasady stref geograficznych</b><small>Oficjalne informacje PAŻP ↗</small></a>
       </div>
