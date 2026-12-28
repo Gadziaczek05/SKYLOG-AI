@@ -14,17 +14,34 @@ const BATTERY_KEY = "skylog-ai-batteries-v1";
 const STORAGE_KEY = "skylog-ai-flights-v1";
 
 const nav = [
-  ["overview", "Przegląd", "◫"],
-  ["flights", "Dziennik lotów", "✈"],
-  ["batteries", "Akumulatory", "▰"],
-  ["map", "Mapa operacji", "⌖"],
-  ["safety", "Bezpieczeństwo lotu", "盾"],
-  ["missions", "Planowanie misji", "◎"],
-  ["aircraft", "Mój dron", "✈"],
-  ["weather", "Pogoda", "☼"],
-  ["media", "Centrum mediów", "▧"],
-  ["copilot", "AI Copilot", "✳"]
+  ["overview", "Przegląd", "dashboard"],
+  ["flights", "Dziennik lotów", "plane"],
+  ["batteries", "Akumulatory", "battery"],
+  ["map", "Mapa operacji", "map"],
+  ["safety", "Bezpieczeństwo lotu", "shield"],
+  ["missions", "Planowanie misji", "route"],
+  ["aircraft", "Mój dron", "drone"],
+  ["weather", "Pogoda", "weather"],
+  ["media", "Centrum mediów", "images"],
+  ["copilot", "AI Copilot", "sparkles"]
 ] as const;
+
+function NavIcon({ name }: { name: string }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const shapes: Record<string, React.ReactNode> = {
+    dashboard: <><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></>,
+    plane: <path d="M2 12 22 5l-6 7 6 7-20-7Zm8 0 2 7m-2-7 2-7"/>,
+    battery: <><rect x="3" y="7" width="17" height="10" rx="2"/><path d="M22 10v4M7 10v4m4-4v4m4-4v4"/></>,
+    map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15m6-12v15"/></>,
+    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></>,
+    route: <><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H12a3 3 0 0 0 3-3V9a3 3 0 0 1 3-3"/></>,
+    drone: <><path d="M12 10v4m-2-2h4"/><circle cx="12" cy="12" r="2.5"/><path d="m10 10-4-4m8 4 4-4m-8 8-4 4m8-4 4 4"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></>,
+    weather: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
+    images: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></>,
+    sparkles: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z"/></>
+  };
+  return <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...common}>{shapes[name] ?? shapes.sparkles}</svg>;
+}
 
 export default function Home() {
   const [active, setActive] = useState("overview");
@@ -323,7 +340,7 @@ export default function Home() {
         <nav className="nav-list" aria-label="Nawigacja główna">
           {nav.map(([id, label, icon]) => (
             <button key={id} type="button" aria-current={active === id ? "page" : undefined} title={label} className={active === id ? "nav-item active" : "nav-item"} onClick={() => setActive(id)}>
-              <span className="nav-icon" aria-hidden="true">{icon}</span><span>{label}</span>{id === "copilot" && <span className="soon">BETA</span>}
+              <span className="nav-icon"><NavIcon name={icon} /></span><span>{label}</span>{id === "copilot" && <span className="soon">BETA</span>}
             </button>
           ))}
         </nav>
