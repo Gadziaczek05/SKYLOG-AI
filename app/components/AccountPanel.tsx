@@ -18,7 +18,8 @@ function readLocalData() {
   for (const key of DATA_KEYS) {
     const raw = localStorage.getItem(key);
     if (raw === null) { data[key] = null; continue; }
-    try { data[key] = JSON.parse(raw); } catch { throw new Error("Uszkodzone dane lokalne: " + key); }
+    try { data[key] = JSON.parse(raw); }
+    catch { data[key] = raw; }
   }
   return data;
 }
@@ -95,7 +96,7 @@ export default function AccountPanel() {
       for (const key of DATA_KEYS) {
         const value = result.payload[key];
         if (value === undefined || value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, JSON.stringify(value));
+        else localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
       }
       setCloudUpdatedAt(result.updatedAt ?? null);
       setMessage("Pobrano dane konta. Odświeżam moduły aplikacji.");
