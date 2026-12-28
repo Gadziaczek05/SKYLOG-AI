@@ -1,0 +1,15 @@
+{
+  "name": "SKYLOG AI - Drone Operations",
+  "short_name": "SKYLOG AI",
+  "description": "Centrum zarządzania operacjami dronowymi",
+  "lang": "pl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "orientation": "any",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
