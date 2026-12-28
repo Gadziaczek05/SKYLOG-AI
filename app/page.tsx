@@ -9,6 +9,7 @@ const SafetyPanel = dynamic(() => import("./components/SafetyPanel"), { ssr: fal
 const OperationsPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.MissionPanel), { ssr: false });
 const AircraftPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.AircraftPanel), { ssr: false });
 const WeatherPanel = dynamic(() => import("./components/WeatherPanel"), { ssr: false, loading: () => <div className="panel map-loading">Ładowanie prognozy pogody…</div> });
+const AccountPanel = dynamic(() => import("./components/AccountPanel"), { ssr: false, loading: () => <div className="panel map-loading">Ładowanie profilu konta…</div> });
 
 type Flight = { id: number; place: string; date: string; duration: number; status: string; lat?: number; lng?: number };
 type BatteryEntry = { id: number; battery: string; date: string; before: number; after: number; notes: string };
@@ -25,7 +26,8 @@ const nav = [
   ["aircraft", "Mój dron", "drone"],
   ["weather", "Pogoda", "weather"],
   ["media", "Centrum mediów", "images"],
-  ["copilot", "AI Copilot", "sparkles"]
+  ["copilot", "AI Copilot", "sparkles"],
+  ["account", "Moje konto", "account"]
 ] as const;
 
 function NavIcon({ name }: { name: string }) {
@@ -40,7 +42,8 @@ function NavIcon({ name }: { name: string }) {
     drone: <><path d="M12 10v4m-2-2h4"/><circle cx="12" cy="12" r="2.5"/><path d="m10 10-4-4m8 4 4-4m-8 8-4 4m8-4 4 4"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></>,
     weather: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
     images: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></>,
-    sparkles: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z"/></>
+    sparkles: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z"/></>,
+    account: <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>
   };
   return <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...common}>{shapes[name] ?? shapes.sparkles}</svg>;
 }
