@@ -63,7 +63,7 @@
 .map-search{position:relative;display:grid;gap:7px;padding:12px;background:#0a1726;border:1px solid #1c344b;border-radius:7px}
 .map-search>label{font-size:9px;color:#9bb2c7;font-weight:600}
 .map-search-controls{display:flex;gap:8px}
-.map-search-controls input{flex:1;min-width:0;background:#0d2032;border:1px solid #29425a;border-radius:5px;padding:10px 11px;color:#e8f0fa;font-size:10px}
+.map-search-controls input{flex:1;min-width:0;background:#0d2032;border:1px solid #29425a;border-radius:5px;padding:10px 11px;color:#e8f0fa;font-size:10px};color-scheme:dark;-webkit-text-fill-color:#e8f0fa
 .map-search-controls input:focus{outline:1px solid #368fe0}
 .map-search-controls button{margin:0;white-space:nowrap}
 .map-search-controls button:disabled{opacity:.6;cursor:wait}
@@ -133,3 +133,5 @@
 .battery-levels strong{color:#55c99b;font-size:9px}
 .battery-levels i{color:#6e8aa4;font-style:normal}
 @media(max-width:680px){.monthly-chart{gap:6px;padding-inline:0}.monthly-bar-area{height:90px}.monthly-column small{font-size:7px}.battery-entry{align-items:flex-start;flex-wrap:wrap}.battery-entry>div:first-child{flex-basis:100%}.battery-levels{margin-right:auto}}
+
+.map-search-controls input:-webkit-autofill,.map-search-controls input:-webkit-autofill:hover,.map-search-controls input:-webkit-autofill:focus{-webkit-text-fill-color:#e8f0fa;box-shadow:0 0 0 1000px #0d2032 inset;transition:background-color 9999s ease-out 0s}
