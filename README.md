@@ -37,11 +37,21 @@ W module dziennika lotów użyj funkcji kopii JSON, aby wyeksportować wszystkie
 
 Kopia jest plikiem użytkownika. Aplikacja nie wysyła jej automatycznie na serwer.
 
-## Synchronizacja i konta
+## Konta i synchronizacja chmurowa
 
-Aktualnie aplikacja nie ma logowania ani synchronizacji chmurowej. Dane modułów są przechowywane lokalnie w przeglądarce. Prawdziwa synchronizacja wymaga skonfigurowania projektu backendowego, bazy danych, uwierzytelniania, polityk dostępu do danych i zmiennych środowiskowych. Nie należy umieszczać kluczy serwerowych w kodzie klienta ani w repozytorium.
+Aplikacja zawiera integrację logowania e-mail i hasłem przez Supabase oraz prywatny endpoint synchronizacji danych użytkownika. Każde konto ma osobny rekord w tabeli `user_data`, chroniony politykami Row Level Security.
 
-Przed uruchomieniem synchronizacji należy skonfigurować usługę backendową i wdrożyć migracje bazy danych. Do tego czasu pełna kopia JSON jest podstawowym sposobem przenoszenia danych między urządzeniami.
+Konfiguracja wdrożenia:
+
+1. Utwórz projekt w Supabase.
+2. W SQL Editor uruchom zawartość `supabase/schema.sql`.
+3. W ustawieniach Authentication skonfiguruj adres URL wdrożonej aplikacji i dozwolone adresy przekierowań.
+4. Dodaj `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_ANON_KEY` do zmiennych środowiskowych Vercel. Wartości znajdziesz w ustawieniach API projektu Supabase.
+5. Wdróż aplikację ponownie.
+
+W sekcji „Moje konto” użytkownik może utworzyć konto, zalogować się, wysłać lokalne dane do chmury lub pobrać dane konta na urządzenie. Pobieranie zastępuje odpowiednie lokalne dane, dlatego przed nim należy wykonać kopię JSON. Nie używaj klucza `service_role` w aplikacji ani w zmiennych `NEXT_PUBLIC_*`.
+
+Plik `.env.example` zawiera nazwy wymaganych zmiennych dla uruchomienia lokalnego.
 
 ## Bezpieczeństwo operacji
 
