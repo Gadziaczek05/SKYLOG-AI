@@ -320,6 +320,28 @@ export default function Home() {
     setShowForm(true);
   }
 
+  function findSavedMapPoint(placeName: string): { lat: number; lng: number } | null {
+    try {
+      const raw = window.localStorage.getItem("skylog-ai-map-points-v1");
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return null;
+      const normalize = (value: string) => value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\\s+/g, " ");
+      const match = parsed.find(item => item && typeof item === "object" && typeof item.name === "string" && normalize(item.name) === normalize(placeName) && Number.isFinite(item.lat) && Number.isFinite(item.lng));
+      return match ? { lat: match.lat as number, lng: match.lng as number } : null;
+    } catch { return null; }
+  }
+
+  function showFlightOnMap(flight: Flight) {
+    const point = findSavedMapPoint(flight.place);
+    if (!point) {
+      setNotice("Najpierw zapisz na mapie punkt o dokładnie takiej samej nazwie jak lokalizacja lotu.");
+      return;
+    }
+    window.localStorage.setItem("skylog-ai-map-focus-v1", JSON.stringify(point));
+    setActive("map");
+  }
+
   function deleteFlight(id: number) {
     if (!window.confirm("Czy na pewno usunąć ten wpis lotu?")) return;
     setFlights(current => current.filter(flight => flight.id !== id));
@@ -416,7 +438,7 @@ export default function Home() {
             </div>
             <article className="panel table-panel">
               <div className="panel-heading"><div><h2>Dziennik lotów</h2><p>Rejestr zapisany lokalnie w tej przeglądarce</p></div><div className="flight-toolbar"><button className="secondary-button" type="button" onClick={exportCsv}>Eksport CSV</button><button className="secondary-button" type="button" onClick={exportPdfReport}>Raport PDF</button><button className="secondary-button" type="button" onClick={exportBackup}>Kopia JSON</button><label className="secondary-button import-button">Import JSON<input type="file" accept=".json,application/json" onChange={importBackup}/></label></div></div>
-              {flights.length ? <div className="table-wrap"><table><thead><tr><th>LOKALIZACJA</th><th>DATA</th><th>CZAS LOTU</th><th>STATUS</th><th>AKCJE</th></tr></thead><tbody>{flights.map(flight => <tr key={flight.id}><td><b>{flight.place}</b></td><td>{flight.date}</td><td>{flight.duration} min</td><td><span className="completed">{flight.status}</span></td><td><div className="row-actions"><button type="button" className="row-action" onClick={() => editFlight(flight)}>Edytuj</button><button type="button" className="row-action danger" onClick={() => deleteFlight(flight.id)}>Usuń</button></div></td></tr>)}</tbody></table></div> : <div className="empty-state">Dziennik jest pusty. Dodaj lot, aby utworzyć pierwszy wpis.</div>}
+              {flights.length ? <div className="table-wrap"><table><thead><tr><th>LOKALIZACJA</th><th>DATA</th><th>CZAS LOTU</th><th>STATUS</th><th>AKCJE</th></tr></thead><tbody>{flights.map(flight => <tr key={flight.id}><td><b>{flight.place}</b></td><td>{flight.date}</td><td>{flight.duration} min</td><td><span className="completed">{flight.status}</span></td><td><div className="row-actions">{findSavedMapPoint(flight.place) && <button type="button" className="row-action" onClick={() => showFlightOnMap(flight)}>Mapa</button>}<button type="button" className="row-action" onClick={() => editFlight(flight)}>Edytuj</button><button type="button" className="row-action danger" onClick={() => deleteFlight(flight.id)}>Usuń</button></div></td></tr>)}</tbody></table></div> : <div className="empty-state">Dziennik jest pusty. Dodaj lot, aby utworzyć pierwszy wpis.</div>}
             </article>
             <article className="panel monthly-panel"><div className="panel-heading"><div><h2>Nalot miesięczny</h2><p>Ostatnie sześć miesięcy według dat zapisanych w dzienniku.</p></div></div><div className="monthly-chart">{monthlyStats.map(item => <div className="monthly-column" key={item.key}><div className="monthly-bar-area"><div className="monthly-bar" style={{height: (item.minutes ? Math.max(5, item.minutes / maxMonthlyMinutes * 100) : 0) + "%"}} title={item.count + " lotów, " + item.minutes + " minut"}/></div><b>{item.label}</b><small>{item.minutes} min</small></div>)}</div></article>
           </>}
