@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Place = { id: string; label: string; lat: number; lng: number };
 type WeatherData = {
@@ -56,6 +56,7 @@ export default function WeatherPanel() {
   const [error, setError] = useState("");
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [updatedAt, setUpdatedAt] = useState("");
+  const lastFetchRef = useRef(0);
 
   const loadWeather = useCallback(async (point: Place) => {
     setLoading(true);
@@ -67,6 +68,7 @@ export default function WeatherPanel() {
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Błąd pobierania prognozy.");
       setWeather(data as WeatherData);
+      lastFetchRef.current = Date.now();
       setUpdatedAt(new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Nie udało się pobrać pogody.");
@@ -89,6 +91,22 @@ export default function WeatherPanel() {
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [query]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const refreshIfDue = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastFetchRef.current >= 10 * 60 * 1000) {
+        void loadWeather(selected);
+      }
+    };
+    const interval = window.setInterval(refreshIfDue, 60 * 1000);
+    document.addEventListener("visibilitychange", refreshIfDue);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfDue);
+    };
+  }, [selected, loadWeather]);
 
   const useGps = () => {
     if (!navigator.geolocation) { setError("Ta przeglądarka nie obsługuje lokalizacji GPS."); return; }
@@ -140,13 +158,13 @@ export default function WeatherPanel() {
         {searching && <small>Wyszukiwanie lokalizacji…</small>}
       </div>
       <button className="secondary-button weather-gps" type="button" onClick={useGps} disabled={locating || loading}>{locating ? "Pobieranie GPS…" : "◎ Użyj GPS"}</button>
-      {selected && <button className="secondary-button weather-refresh" type="button" onClick={() => void loadWeather(selected)} disabled={loading}>Odśwież</button>}
+      {selected && <button className="secondary-button weather-refresh" type="button" onClick={() => void loadWeather(selected)} disabled={loading}>Odśwież teraz</button>}
     </div>
     {error && <div className="weather-error" role="alert">{error}</div>}
     {!weather && !loading && <div className="empty-state">Wyszukaj miejscowość albo użyj GPS, aby pobrać aktualne warunki i prognozę dla miejsca planowanego lotu.</div>}
     {loading && <div className="weather-loading">Pobieranie aktualnej prognozy…</div>}
     {weather && current && <>
-      <div className="weather-current-heading"><div><span className="eyebrow">WARUNKI AKTUALNE</span><h2>{place}</h2><p>{weatherLabel(code)} · Aktualizacja {updatedAt}</p></div><div className="weather-temperature">{Math.round(currentNumber(current, "temperature_2m") ?? 0)}°</div></div>
+      <div className="weather-current-heading"><div><span className="eyebrow">WARUNKI AKTUALNE</span><h2>{place}</h2><p>{weatherLabel(code)} · Aktualizacja {updatedAt} · auto co 10 min</p></div><div className="weather-temperature">{Math.round(currentNumber(current, "temperature_2m") ?? 0)}°</div></div>
       {advisory && <div className={"weather-advisory " + advisory.level}><div><b>{advisory.title}</b><p>{advisory.detail}</p></div><span>{advisory.level === "good" ? "OK" : advisory.level === "medium" ? "UWAGA" : "STOP"}</span></div>}
       <div className="weather-metrics">
         <div><small>Wiatr</small><b>{wind === null ? "—" : wind.toFixed(1) + " m/s"}</b><span>{windDirection(currentNumber(current, "wind_direction_10m"))}</span></div>
