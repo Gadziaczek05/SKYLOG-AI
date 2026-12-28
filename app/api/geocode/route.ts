@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 type Place = { id: string; label: string; lat: number; lng: number };
+type JsonObject = Record<string, unknown>;
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function inPoland(lat: number, lng: number) {
   return Number.isFinite(lat) && Number.isFinite(lng) &&
@@ -21,11 +25,15 @@ export async function GET(request: NextRequest) {
         headers: { Accept: "application/json" }, signal: AbortSignal.timeout(7000), cache: "no-store",
       });
       if (!response.ok) throw new Error("Photon unavailable");
-      const data = await response.json();
-      results = (data.features ?? []).flatMap((feature: any, index: number) => {
-        const [lng, lat] = feature?.geometry?.coordinates ?? [];
+      const data: unknown = await response.json();
+      const features = isObject(data) && Array.isArray(data.features) ? data.features : [];
+      results = features.flatMap((feature: unknown, index: number) => {
+        if (!isObject(feature) || !isObject(feature.geometry) || !Array.isArray(feature.geometry.coordinates)) return [];
+        const [rawLng, rawLat] = feature.geometry.coordinates;
+        const lat = typeof rawLat === "number" ? rawLat : Number.NaN;
+        const lng = typeof rawLng === "number" ? rawLng : Number.NaN;
         if (!inPoland(lat, lng)) return [];
-        const p = feature.properties ?? {};
+        const p = isObject(feature.properties) ? feature.properties : {};
         const label = [p.name, p.street, p.housenumber, p.postcode, p.city, p.state]
           .filter((v): v is string => typeof v === "string" && v.length > 0)
           .filter((v, i, a) => a.indexOf(v) === i).join(", ");
@@ -41,11 +49,12 @@ export async function GET(request: NextRequest) {
         signal: AbortSignal.timeout(9000), cache: "no-store",
       });
       if (!response.ok) throw new Error("Nominatim unavailable");
-      const data = await response.json();
-      results = (Array.isArray(data) ? data : []).flatMap((place: any, index: number) => {
-        const lat = Number(place.lat), lng = Number(place.lon);
+      const data: unknown = await response.json();
+      results = (Array.isArray(data) ? data : []).flatMap((item: unknown, index: number) => {
+        if (!isObject(item)) return [];
+        const lat = Number(item.lat), lng = Number(item.lon);
         if (!inPoland(lat, lng)) return [];
-        return [{ id: `nominatim-${index}`, label: String(place.display_name ?? query).split(",").slice(0, 4).join(", "), lat, lng }];
+        return [{ id: `nominatim-${index}`, label: String(item.display_name ?? query).split(",").slice(0, 4).join(", "), lat, lng }];
       });
     }
     return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
