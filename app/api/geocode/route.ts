@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from "next/server";
+
+type Place = { id: string; label: string; lat: number; lng: number };
+
+function inPoland(lat: number, lng: number) {
+  return Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= 48.5 && lat <= 56.5 && lng >= 13.5 && lng <= 25.5;
+}
+
+export async function GET(request: NextRequest) {
+  const query = request.nextUrl.searchParams.get("q")?.trim();
+  if (!query || query.length < 2 || query.length > 120) {
+    return NextResponse.json({ results: [], error: "Wpisz co najmniej 2 znaki." }, { status: 400 });
+  }
+
+  try {
+    let results: Place[] = [];
+    try {
+      const params = new URLSearchParams({ q: query, limit: "6", lang: "pl", lat: "52.1", lon: "19.4" });
+      const response = await fetch(`https://photon.komoot.io/api/?${params}`, {
+        headers: { Accept: "application/json" }, signal: AbortSignal.timeout(7000), cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Photon unavailable");
+      const data = await response.json();
+      results = (data.features ?? []).flatMap((feature: any, index: number) => {
+        const [lng, lat] = feature?.geometry?.coordinates ?? [];
+        if (!inPoland(lat, lng)) return [];
+        const p = feature.properties ?? {};
+        const label = [p.name, p.street, p.housenumber, p.postcode, p.city, p.state]
+          .filter((v): v is string => typeof v === "string" && v.length > 0)
+          .filter((v, i, a) => a.indexOf(v) === i).join(", ");
+        return label ? [{ id: `photon-${index}`, label, lat, lng }] : [];
+      });
+    } catch {
+      const params = new URLSearchParams({
+        q: query, format: "jsonv2", limit: "6", country: "Poland",
+        viewbox: "13.5,56.5,25.5,48.5", bounded: "1",
+      });
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+        headers: { Accept: "application/json", "User-Agent": "SKYLOG-AI/1.0 (map search)" },
+        signal: AbortSignal.timeout(9000), cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Nominatim unavailable");
+      const data = await response.json();
+      results = (Array.isArray(data) ? data : []).flatMap((place: any, index: number) => {
+        const lat = Number(place.lat), lng = Number(place.lon);
+        if (!inPoland(lat, lng)) return [];
+        return [{ id: `nominatim-${index}`, label: String(place.display_name ?? query).split(",").slice(0, 4).join(", "), lat, lng }];
+      });
+    }
+    return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ results: [], error: "Usługi wyszukiwania są chwilowo niedostępne." }, { status: 502 });
+  }
+}
