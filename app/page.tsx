@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 
 const MapPanel = dynamic(() => import("./components/MapPanel"), { ssr: false, loading: () => <div className="panel map-loading">Ładowanie mapy Polski…</div> });
+const DashboardMap = dynamic(() => import("./components/DashboardMap"), { ssr: false, loading: () => <div className="dashboard-live-map map-loading">Ładowanie rzeczywistej mapy…</div> });
 const SafetyPanel = dynamic(() => import("./components/SafetyPanel"), { ssr: false, loading: () => <div className="panel map-loading">Ładowanie listy kontroli…</div> });
 const OperationsPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.MissionPanel), { ssr: false });
 const AircraftPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.AircraftPanel), { ssr: false });
@@ -397,12 +398,7 @@ export default function Home() {
             <div className="dashboard-grid">
               <article className="panel map-panel">
                 <div className="panel-heading"><div><h2>Obszar operacyjny</h2><p>Interaktywna mapa Polski z własnymi punktami operacyjnymi.</p></div><button className="text-button" type="button" onClick={() => setActive("map")}>Szczegóły modułu ↗</button></div>
-                <div className="map-preview" aria-label="Demonstracyjna makieta mapy, nie przedstawia rzeczywistych lokalizacji">
-                  <div className="map-grid" /><div className="map-river" /><div className="map-road road-one" /><div className="map-road road-two" /><div className="map-road road-three" />
-                  <div className="map-label label-one">MAPA DEMONSTRACYJNA</div><div className="map-label label-two">SKYLOG AI</div>
-                  <div className="map-legend"><i /> Widok poglądowy <span>•</span> Bez danych GPS</div>
-                  <div className="map-coordinates">MAP PREVIEW</div>
-                </div>
+                <DashboardMap onOpen={() => setActive("map")} />
               </article>
 
               <article className="panel activity-panel">
