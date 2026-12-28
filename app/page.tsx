@@ -326,7 +326,7 @@ export default function Home() {
       if (!raw) return null;
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return null;
-      const normalize = (value: string) => value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\\s+/g, " ");
+      const normalize = (value: string) => value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\s+/g, " ");
       const match = parsed.find(item => item && typeof item === "object" && typeof item.name === "string" && normalize(item.name) === normalize(placeName) && Number.isFinite(item.lat) && Number.isFinite(item.lng));
       return match ? { lat: match.lat as number, lng: match.lng as number } : null;
     } catch { return null; }
