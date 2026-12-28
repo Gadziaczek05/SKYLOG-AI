@@ -201,7 +201,8 @@ export default function Home() {
           place: item.place.slice(0, 120),
           date: item.date,
           duration: Math.min(1440, Math.round(item.duration)),
-          status: item.status.slice(0, 60)
+          status: item.status.slice(0, 60),
+          ...(Number.isFinite(item.lat) && Number.isFinite(item.lng) ? { lat: item.lat, lng: item.lng } : {})
         }));
         const nextValues: Record<string, unknown> = {};
         if (isVersionThree) {
