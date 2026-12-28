@@ -9,11 +9,14 @@ const OperationsPanel = dynamic(() => import("./components/OperationsPanel").the
 const AircraftPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.AircraftPanel), { ssr: false });
 
 type Flight = { id: number; place: string; date: string; duration: number; status: string };
+type BatteryEntry = { id: number; battery: string; date: string; before: number; after: number; notes: string };
+const BATTERY_KEY = "skylog-ai-batteries-v1";
 const STORAGE_KEY = "skylog-ai-flights-v1";
 
 const nav = [
   ["overview", "Przegląd", "◫"],
   ["flights", "Dziennik lotów", "✈"],
+  ["batteries", "Akumulatory", "▰"],
   ["map", "Mapa operacji", "⌖"],
   ["safety", "Bezpieczeństwo lotu", "盾"],
   ["missions", "Planowanie misji", "◎"],
@@ -26,6 +29,11 @@ const nav = [
 export default function Home() {
   const [active, setActive] = useState("overview");
   const [flights, setFlights] = useState<Flight[]>([]);
+  const [batteries, setBatteries] = useState<BatteryEntry[]>([]);
+  const [batteryName, setBatteryName] = useState("Akumulator 1");
+  const [batteryBefore, setBatteryBefore] = useState("100");
+  const [batteryAfter, setBatteryAfter] = useState("30");
+  const [batteryNotes, setBatteryNotes] = useState("");
   const [storageReady, setStorageReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [place, setPlace] = useState("");
