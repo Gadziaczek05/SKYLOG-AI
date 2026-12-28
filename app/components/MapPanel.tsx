@@ -43,6 +43,7 @@ export default function MapPanel() {
   const [category, setCategory] = useState<PointCategory>("start");
   const [filter, setFilter] = useState<PointCategory | "all">("all");
   const [myPosition, setMyPosition] = useState<[number, number] | null>(null);
+  const [focusPosition, setFocusPosition] = useState<[number, number] | null>(null);
   const [message, setMessage] = useState("");
   const [searchText, setSearchText] = useState("");
   const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
@@ -120,7 +121,7 @@ export default function MapPanel() {
   }
 
   function chooseSearchResult(result: PlaceResult) {
-    setMyPosition([result.lat, result.lng]);
+    setFocusPosition([result.lat, result.lng]);
     setSearchResults([]);
     setSearchText(result.label);
     setMessage(`Wybrano: ${result.label}. Możesz teraz dodać punkt na mapie.`);
@@ -130,7 +131,7 @@ export default function MapPanel() {
     if (!navigator.geolocation) { setMessage("Ta przeglądarka nie udostępnia lokalizacji."); return; }
     setMessage("Pobieranie lokalizacji…");
     navigator.geolocation.getCurrentPosition(
-      result => { setMyPosition([result.coords.latitude, result.coords.longitude]); setMessage("Pokazano Twoją pozycję. Sprawdź dokładność GPS."); },
+      result => { setMyPosition([result.coords.latitude, result.coords.longitude]); setFocusPosition([result.coords.latitude, result.coords.longitude]); setMessage("Pokazano Twoją pozycję. Sprawdź dokładność GPS."); },
       () => setMessage("Nie udało się pobrać lokalizacji. Sprawdź uprawnienia GPS."),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
     );
@@ -190,7 +191,7 @@ export default function MapPanel() {
         <MapContainer center={POLAND_CENTER} zoom={6} minZoom={5} maxZoom={18} maxBounds={[[48.5, 13.5], [56.5, 25.5]]} maxBoundsViscosity={0.75} scrollWheelZoom>
           <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
           <MapClickHandler onPick={point => { setPicked([point.lat, point.lng]); setName(""); }} />
-          <LocateControl position={myPosition} />
+          <LocateControl position={focusPosition} />
           {myPosition && <CircleMarker center={myPosition} radius={8} pathOptions={{ color: "#b8e6ff", fillColor: "#299cff", fillOpacity: 0.95, weight: 3 }}><Popup>Twoja aktualna pozycja GPS</Popup></CircleMarker>}
           {visiblePoints.map(point => <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#d7eaff", fillColor: categoryColor(point.category), fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{categoryLabel(point.category)}</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span><button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>)}
         </MapContainer>
