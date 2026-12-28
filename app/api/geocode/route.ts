@@ -12,6 +12,30 @@ function inPoland(lat: number, lng: number) {
 }
 
 export async function GET(request: NextRequest) {
+  const latParam = request.nextUrl.searchParams.get("lat");
+  const lonParam = request.nextUrl.searchParams.get("lon");
+  if (latParam !== null || lonParam !== null) {
+    const lat = Number(latParam), lng = Number(lonParam);
+    if (!inPoland(lat, lng)) return NextResponse.json({ error: "Współrzędne są poza obsługiwanym obszarem." }, { status: 400 });
+    try {
+      const params = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: "pl" });
+      const response = await fetch("https://photon.komoot.io/reverse?" + params, {
+        headers: { Accept: "application/json" }, signal: AbortSignal.timeout(7000), cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Reverse geocoding unavailable");
+      const data: unknown = await response.json();
+      const features = isObject(data) && Array.isArray(data.features) ? data.features : [];
+      const feature = features[0];
+      const properties = isObject(feature) && isObject(feature.properties) ? feature.properties : {};
+      const label = [properties.name, properties.street, properties.housenumber, properties.city, properties.county, properties.state]
+        .filter((part): part is string => typeof part === "string" && part.length > 0)
+        .filter((part, index, all) => all.indexOf(part) === index).join(", ");
+      return NextResponse.json({ label: label || lat.toFixed(5) + ", " + lng.toFixed(5) }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return NextResponse.json({ label: lat.toFixed(5) + ", " + lng.toFixed(5) }, { headers: { "Cache-Control": "no-store" } });
+    }
+  }
+
   const query = request.nextUrl.searchParams.get("q")?.trim();
   if (!query || query.length < 2 || query.length > 120) {
     return NextResponse.json({ results: [], error: "Wpisz co najmniej 2 znaki." }, { status: 400 });
