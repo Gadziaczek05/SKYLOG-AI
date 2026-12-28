@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import dynamic from "next/dynamic";
+import CloudSyncProvider from "./components/CloudSyncProvider";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
-
-const CloudSyncProvider = dynamic(() => import("./components/CloudSyncProvider"), { ssr: false });
 
 export const metadata: Metadata = {
   title: "SKYLOG AI | Drone Operations",
