@@ -9,7 +9,7 @@ const SafetyPanel = dynamic(() => import("./components/SafetyPanel"), { ssr: fal
 const OperationsPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.MissionPanel), { ssr: false });
 const AircraftPanel = dynamic(() => import("./components/OperationsPanel").then(mod => mod.AircraftPanel), { ssr: false });
 
-type Flight = { id: number; place: string; date: string; duration: number; status: string };
+type Flight = { id: number; place: string; date: string; duration: number; status: string; lat?: number; lng?: number };
 type BatteryEntry = { id: number; battery: string; date: string; before: number; after: number; notes: string };
 const BATTERY_KEY = "skylog-ai-batteries-v1";
 const STORAGE_KEY = "skylog-ai-flights-v1";
@@ -55,6 +55,8 @@ export default function Home() {
   const [storageReady, setStorageReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [place, setPlace] = useState("");
+  const [flightCoordinates, setFlightCoordinates] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingFlight, setLocatingFlight] = useState(false);
   const [duration, setDuration] = useState("20");
   const [notice, setNotice] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -285,6 +287,36 @@ export default function Home() {
     report.document.close();
   }
 
+  async function useCurrentFlightLocation() {
+    if (!navigator.geolocation) { setNotice("Ta przeglądarka nie obsługuje lokalizacji GPS."); return; }
+    setLocatingFlight(true);
+    setNotice("Pobieranie lokalizacji GPS…");
+    navigator.geolocation.getCurrentPosition(async position => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      setFlightCoordinates({ lat, lng });
+      try {
+        const response = await fetch("/api/geocode?lat=" + encodeURIComponent(String(lat)) + "&lon=" + encodeURIComponent(String(lng)), { cache: "no-store" });
+        const data: unknown = await response.json();
+        if (response.ok && data && typeof data === "object" && "label" in data && typeof data.label === "string") {
+          setPlace(data.label);
+          setNotice("Pobrano lokalizację: " + data.label + ". Dokładność GPS około " + Math.round(position.coords.accuracy) + " m.");
+        } else {
+          setPlace(lat.toFixed(5) + ", " + lng.toFixed(5));
+          setNotice("Pobrano współrzędne GPS. Dokładność około " + Math.round(position.coords.accuracy) + " m.");
+        }
+      } catch {
+        setPlace(lat.toFixed(5) + ", " + lng.toFixed(5));
+        setNotice("Pobrano współrzędne GPS. Dokładność około " + Math.round(position.coords.accuracy) + " m.");
+      } finally { setLocatingFlight(false); }
+    }, error => {
+      setLocatingFlight(false);
+      setNotice(error.code === error.PERMISSION_DENIED
+        ? "Brak zgody na lokalizację. Zezwól przeglądarce na dostęp do GPS."
+        : "Nie udało się pobrać GPS. Sprawdź lokalizację urządzenia i spróbuj ponownie.");
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+
   function addFlight(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanPlace = place.trim();
@@ -293,7 +325,7 @@ export default function Home() {
 
     if (editingId !== null) {
       setFlights(current => current.map(flight => flight.id === editingId
-        ? { ...flight, place: cleanPlace, duration: minutes }
+        ? { ...flight, place: cleanPlace, duration: minutes, ...(flightCoordinates ? { lat: flightCoordinates.lat, lng: flightCoordinates.lng } : {}) }
         : flight));
       setNotice("Wpis lotu został zaktualizowany.");
     } else {
@@ -302,12 +334,14 @@ export default function Home() {
         place: cleanPlace,
         date: new Date().toLocaleDateString("pl-PL"),
         duration: minutes,
-        status: "Zakończony"
+        status: "Zakończony",
+        ...(flightCoordinates ? { lat: flightCoordinates.lat, lng: flightCoordinates.lng } : {})
       };
       setFlights(current => [flight, ...current]);
       setNotice("Lot zapisany na tym urządzeniu.");
     }
     setPlace("");
+    setFlightCoordinates(null);
     setDuration("20");
     setEditingId(null);
     setShowForm(false);
@@ -317,6 +351,7 @@ export default function Home() {
   function editFlight(flight: Flight) {
     setEditingId(flight.id);
     setPlace(flight.place);
+    setFlightCoordinates(Number.isFinite(flight.lat) && Number.isFinite(flight.lng) ? { lat: flight.lat as number, lng: flight.lng as number } : null);
     setDuration(String(flight.duration));
     setShowForm(true);
   }
@@ -334,7 +369,7 @@ export default function Home() {
   }
 
   function showFlightOnMap(flight: Flight) {
-    const point = findSavedMapPoint(flight.place);
+    const point = Number.isFinite(flight.lat) && Number.isFinite(flight.lng) ? { lat: flight.lat as number, lng: flight.lng as number } : findSavedMapPoint(flight.place);
     if (!point) {
       setNotice("Najpierw zapisz na mapie punkt o dokładnie takiej samej nazwie jak lokalizacja lotu.");
       return;
@@ -421,9 +456,11 @@ export default function Home() {
                 {!showForm && <button className="primary-button compact" type="button" onClick={() => setShowForm(true)}>＋ Dodaj lot</button>}
               </div>
               {showForm ? <form className="flight-form" onSubmit={addFlight}>
-                <label>Lokalizacja<input value={place} onChange={event => setPlace(event.target.value)} placeholder="np. Rutki Marszewice" required maxLength={120} /></label>
+                <label>Lokalizacja<input value={place} onChange={event => { setPlace(event.target.value); setFlightCoordinates(null); }} placeholder="Wpisz lokalizację lub użyj GPS" required maxLength={120} /></label>
+                <button className="secondary-button form-cancel" type="button" onClick={useCurrentFlightLocation} disabled={locatingFlight}>{locatingFlight ? "Pobieranie GPS…" : "◎ Użyj mojej lokalizacji"}</button>
+                {flightCoordinates && <small className="flight-gps-note">GPS: {flightCoordinates.lat.toFixed(5)}, {flightCoordinates.lng.toFixed(5)}. Współrzędne zostaną zapisane z lotem.</small>}
                 <label>Czas lotu (minuty)<input type="number" min="1" max="1440" step="1" value={duration} onChange={event => setDuration(event.target.value)} required /></label>
-                <div className="form-actions"><button className="primary-button compact" type="submit">{editingId !== null ? "Zapisz zmiany" : "Zapisz lot"}</button><button className="secondary-button form-cancel" type="button" onClick={() => {setShowForm(false);setEditingId(null);setPlace("");setDuration("20");}}>Anuluj</button></div>
+                <div className="form-actions"><button className="primary-button compact" type="submit">{editingId !== null ? "Zapisz zmiany" : "Zapisz lot"}</button><button className="secondary-button form-cancel" type="button" onClick={() => {setShowForm(false);setEditingId(null);setPlace("");setFlightCoordinates(null);setDuration("20");}}>Anuluj</button></div>
               </form> : <div className="empty-state">Formularz jest zwinięty. Wybierz „Dodaj lot”, aby zarejestrować nowy wpis.</div>}
             </article>
             <div className="stat-grid flight-stats">
