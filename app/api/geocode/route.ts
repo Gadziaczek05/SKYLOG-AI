@@ -59,6 +59,35 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return NextResponse.json({ results: [], error: "Usługi wyszukiwania są chwilowo niedostępne." }, { status: 502 });
+    try {
+      const params = new URLSearchParams({
+        name: query,
+        count: "8",
+        language: "pl",
+        format: "json",
+      });
+      const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(9000),
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Open-Meteo unavailable");
+      const data: unknown = await response.json();
+      const places = isObject(data) && Array.isArray(data.results) ? data.results : [];
+      const results: Place[] = places.flatMap((item: unknown, index: number) => {
+        if (!isObject(item)) return [];
+        const lat = Number(item.latitude);
+        const lng = Number(item.longitude);
+        if (!inPoland(lat, lng)) return [];
+        const label = [item.name, item.admin2, item.admin1]
+          .filter((part): part is string => typeof part === "string" && part.length > 0)
+          .filter((part, position, all) => all.indexOf(part) === position)
+          .join(", ");
+        return label ? [{ id: `open-meteo-${index}`, label, lat, lng }] : [];
+      });
+      return NextResponse.json({ results }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return NextResponse.json({ results: [], error: "Wyszukiwanie jest chwilowo niedostępne. Możesz nadal wskazać miejsce bezpośrednio na mapie." }, { status: 502 });
+    }
   }
 }
