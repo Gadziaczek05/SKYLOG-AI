@@ -57,6 +57,59 @@ export default function Home() {
   }, [flights, storageReady]);
 
   const totalMinutes = useMemo(() => flights.reduce((sum, flight) => sum + flight.duration, 0), [flights]);
+  const averageMinutes = flights.length ? Math.round(totalMinutes / flights.length) : 0;
+  const busiestLocation = useMemo(() => {
+    const counts = flights.reduce<Record<string, number>>((acc, flight) => {
+      acc[flight.place] = (acc[flight.place] ?? 0) + 1;
+      return acc;
+    }, {});
+    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Brak danych";
+  }, [flights]);
+
+  function downloadFile(name: string, content: string, type: string) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCsv() {
+    const rows = [["Lokalizacja", "Data", "Czas lotu (min)", "Status"], ...flights.map(f => [f.place, f.date, String(f.duration), f.status])];
+    const csv = "\uFEFF" + rows.map(row => row.map(value => '"' + value.replaceAll('"', '""') + '"').join(";")).join("\n");
+    downloadFile("skylog-dziennik-lotow.csv", csv, "text/csv;charset=utf-8");
+    setNotice("Wyeksportowano dziennik do CSV.");
+  }
+
+  function exportBackup() {
+    const backup = { format: "SKYLOG-AI-BACKUP", version: 1, exportedAt: new Date().toISOString(), flights };
+    downloadFile("skylog-kopia-zapasowa.json", JSON.stringify(backup, null, 2), "application/json");
+    setNotice("Utworzono kopię zapasową JSON.");
+  }
+
+  function importBackup(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed: unknown = JSON.parse(String(reader.result));
+        const records = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" && "flights" in parsed ? (parsed as { flights: unknown }).flights : null;
+        if (!Array.isArray(records) || !records.every(item => item && typeof item === "object" && typeof item.place === "string" && typeof item.date === "string" && Number.isFinite(item.duration) && item.duration > 0 && typeof item.status === "string")) throw new Error("Nieprawidłowy format");
+        const normalized = records.map((item, index) => ({ id: Number.isFinite(item.id) ? item.id : Date.now() + index, place: item.place.slice(0, 120), date: item.date, duration: Math.min(1440, Math.round(item.duration)), status: item.status }));
+        if (!window.confirm("Import zastąpi obecny dziennik. Kontynuować?")) return;
+        setFlights(normalized);
+        setNotice("Zaimportowano kopię dziennika lotów.");
+      } catch {
+        setNotice("Nie udało się zaimportować pliku. Sprawdź, czy to kopia SKYLOG AI.");
+      } finally {
+        event.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  }
   const section = nav.find(([id]) => id === active)?.[1] ?? "Przegląd";
   const today = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
 
@@ -172,10 +225,15 @@ export default function Home() {
             </div></article>
           </>}
 
-          {active === "flights" && <article className="panel table-panel"><div className="panel-heading"><div><h2>Dziennik lotów</h2><p>Rejestr zapisany lokalnie w tej przeglądarce</p></div><button className="primary-button compact" type="button" onClick={() => setShowForm(!showForm)}>＋ Dodaj lot</button></div>
+          {active === "flights" && <><div className="stat-grid flight-stats">
+            <article className="stat-card"><div className="stat-top"><span>LICZBA LOTÓW</span></div><div className="stat-value">{flights.length}</div><div className="stat-foot"><span>Wszystkie wpisy</span></div></article>
+            <article className="stat-card"><div className="stat-top"><span>ŁĄCZNY NALOT</span></div><div className="stat-value">{Math.floor(totalMinutes / 60)}<small> h </small>{totalMinutes % 60}<small> min</small></div><div className="stat-foot"><span>Suma czasu lotu</span></div></article>
+            <article className="stat-card"><div className="stat-top"><span>ŚREDNI LOT</span></div><div className="stat-value">{averageMinutes}<small> min</small></div><div className="stat-foot"><span>Średnia długość lotu</span></div></article>
+            <article className="stat-card"><div className="stat-top"><span>NAJCZĘSTSZA LOKALIZACJA</span></div><div className="stat-value location-stat">{busiestLocation}</div><div className="stat-foot"><span>Według liczby wpisów</span></div></article>
+          </div><article className="panel table-panel"><div className="panel-heading"><div><h2>Dziennik lotów</h2><p>Rejestr zapisany lokalnie w tej przeglądarce</p></div><div className="flight-toolbar"><button className="secondary-button" type="button" onClick={exportCsv}>Eksport CSV</button><button className="secondary-button" type="button" onClick={exportBackup}>Kopia JSON</button><label className="secondary-button import-button">Import JSON<input type="file" accept=".json,application/json" onChange={importBackup}/></label><button className="primary-button compact" type="button" onClick={() => setShowForm(!showForm)}>＋ Dodaj lot</button></div></div>
             {showForm && <form className="flight-form" onSubmit={addFlight}><div className="form-title">{editingId !== null ? "Edytuj wpis lotu" : "Nowy wpis lotu"}</div><label>Lokalizacja<input value={place} onChange={event => setPlace(event.target.value)} placeholder="np. Rutki Marszewice" required maxLength={120} /></label><label>Czas lotu (minuty)<input type="number" min="1" max="1440" step="1" value={duration} onChange={event => setDuration(event.target.value)} required /></label><div className="form-actions"><button className="primary-button compact" type="submit">{editingId !== null ? "Zapisz zmiany" : "Zapisz lot"}</button><button className="secondary-button form-cancel" type="button" onClick={() => {setShowForm(false);setEditingId(null);setPlace("");setDuration("20");}}>Anuluj</button></div></form>}
             {flights.length ? <div className="table-wrap"><table><thead><tr><th>LOKALIZACJA</th><th>DATA</th><th>CZAS LOTU</th><th>STATUS</th><th>AKCJE</th></tr></thead><tbody>{flights.map(flight => <tr key={flight.id}><td><b>{flight.place}</b></td><td>{flight.date}</td><td>{flight.duration} min</td><td><span className="completed">{flight.status}</span></td><td><div className="row-actions"><button type="button" className="row-action" onClick={() => editFlight(flight)}>Edytuj</button><button type="button" className="row-action danger" onClick={() => deleteFlight(flight.id)}>Usuń</button></div></td></tr>)}</tbody></table></div> : <div className="empty-state">Dziennik jest pusty. Dodaj lot, aby utworzyć pierwszy wpis.</div>}
-          </article>}
+          </article></>}
 
           {active === "missions" ? <article className="panel ops-module-panel"><div className="panel-heading"><div><h2>Planowanie misji</h2><p>Twórz i przechowuj robocze plany operacji.</p></div></div><OperationsPanel /></article> : active === "aircraft" ? <article className="panel ops-module-panel"><div className="panel-heading"><div><h2>Profil sprzętu</h2><p>Konfiguracja używanego statku powietrznego.</p></div></div><AircraftPanel /></article> : active === "safety" ? <article className="panel safety-module-panel"><div className="panel-heading"><div><h2>Kontrola przed lotem</h2><p>Lista pomocnicza i oficjalne źródła PAŻP.</p></div><span className="map-live-badge"><i /> PRE-FLIGHT</span></div><SafetyPanel /></article> : active === "map" ? <article className="panel map-module-panel"><div className="panel-heading"><div><h2>Mapa operacyjna Polski</h2><p>Interaktywna mapa do planowania i zapisywania miejsc operacyjnych.</p></div><span className="map-live-badge"><i /> MAPA AKTYWNA</span></div><MapPanel /></article> : active !== "overview" && active !== "flights" && active !== "safety" && active !== "missions" && active !== "aircraft" && <article className="panel placeholder-panel"><div className="placeholder-icon">{nav.find(item => item[0] === active)?.[2]}</div><span className="eyebrow">MODUŁ W PRZYGOTOWANIU</span><h2>{section}</h2><p>Ten moduł zostanie wdrożony w kolejnych etapach projektu.</p><button className="secondary-button" type="button" onClick={() => setActive("overview")}>Wróć do przeglądu</button></article>}
 
