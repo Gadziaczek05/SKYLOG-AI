@@ -67,15 +67,15 @@ export default function SafetyPanel() {
           <span className="safety-check-copy"><b>{check.title}</b><small>{check.detail}</small></span>
         </label>)}
       </div>
+      {notice && <p className="safety-notice" role="status">{notice}</p>}
+      {complete && <button type="button" className="primary-button safety-approve" onClick={approveAndReset}>Zatwierdź kontrolę i wyczyść listę</button>}
+      <button type="button" className="secondary-button safety-reset" onClick={resetChecklist}>Rozpocznij kontrolę od nowa</button>
       <div className="safety-links">
         <a href="https://play.google.com/store/apps/details?id=pl.pansa.dronetower" target="_blank" rel="noopener noreferrer"><b>DroneTower</b><small>Otwórz oficjalną aplikację PAŻP w Google Play ↗</small></a>
         <a href="https://dronemap.pansa.pl/" target="_blank" rel="noreferrer"><b>DroneMap</b><small>Mapa stref geograficznych PAŻP ↗</small></a>
         <a href="https://www.pansa.pl/strefy-geograficzne/" target="_blank" rel="noreferrer"><b>Zasady stref geograficznych</b><small>Oficjalne informacje PAŻP ↗</small></a>
       </div>
       <div className="safety-warning"><b>Ważne</b><p>Ta lista jest pomocnicza i nie ocenia legalności lotu. SKYLOG AI nie pobiera jeszcze oficjalnych danych o aktywnych strefach i nie zastępuje DroneTower. Przestrzeń powietrzna jest dynamiczna. Ostateczną weryfikację wykonaj bezpośrednio w systemach PAŻP przed każdym lotem.</p></div>
-      {notice && <p className="safety-notice" role="status">{notice}</p>}
-      {complete && <button type="button" className="primary-button safety-approve" onClick={approveAndReset}>Zatwierdź kontrolę i wyczyść listę</button>}
-      <button type="button" className="secondary-button safety-reset" onClick={resetChecklist}>Rozpocznij kontrolę od nowa</button>
     </section>
   );
 }
