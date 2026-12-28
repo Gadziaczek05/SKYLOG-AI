@@ -7,6 +7,10 @@ import type { LatLng } from "leaflet";
 type PointCategory = "start" | "landing" | "photo" | "other";
 type PlaceResult = { id: string; label: string; lat: number; lng: number; };
 type SavedPoint = { id: string; name: string; lat: number; lng: number; category: PointCategory; createdAt: string };
+type FlightReference = { id: number; place: string; date: string; duration: number; status: string };
+const FLIGHTS_KEY = "skylog-ai-flights-v1";
+const MAP_FOCUS_KEY = "skylog-ai-map-focus-v1";
+function normalizePlace(value: string) { return value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\\s+/g, " "); }
 const POINTS_KEY = "skylog-ai-map-points-v1";
 const POLAND_CENTER: [number, number] = [52.1, 19.4];
 const CATEGORIES: { id: PointCategory; label: string; color: string }[] = [
@@ -57,6 +61,7 @@ function LocateControl({ position }: { position: [number, number] | null }) {
 
 export default function MapPanel() {
   const [points, setPoints] = useState<SavedPoint[]>([]);
+  const [flights, setFlights] = useState<FlightReference[]>([]);
   const [ready, setReady] = useState(false);
   const [picked, setPicked] = useState<[number, number] | null>(null);
   const [name, setName] = useState("");
@@ -74,6 +79,17 @@ export default function MapPanel() {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(POINTS_KEY);
+      const savedFlights = window.localStorage.getItem(FLIGHTS_KEY);
+      if (savedFlights) {
+        const parsedFlights: unknown = JSON.parse(savedFlights);
+        if (Array.isArray(parsedFlights)) setFlights(parsedFlights.filter((item): item is FlightReference => !!item && typeof item === "object" && typeof item.place === "string" && typeof item.date === "string" && Number.isFinite(item.duration)));
+      }
+      const pendingFocus = window.localStorage.getItem(MAP_FOCUS_KEY);
+      if (pendingFocus) {
+        const parsedFocus: unknown = JSON.parse(pendingFocus);
+        if (parsedFocus && typeof parsedFocus === "object" && "lat" in parsedFocus && "lng" in parsedFocus && typeof parsedFocus.lat === "number" && typeof parsedFocus.lng === "number") setFocusPosition([parsedFocus.lat, parsedFocus.lng]);
+        window.localStorage.removeItem(MAP_FOCUS_KEY);
+      }
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -226,7 +242,10 @@ export default function MapPanel() {
           <MapClickHandler onPick={point => { setPicked([point.lat, point.lng]); setName(""); }} />
           <LocateControl position={focusPosition} />
           {myPosition && <CircleMarker center={myPosition} radius={8} pathOptions={{ color: "#b8e6ff", fillColor: "#299cff", fillOpacity: 0.95, weight: 3 }}><Popup>Twoja aktualna pozycja GPS</Popup></CircleMarker>}
-          {visiblePoints.map(point => <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#d7eaff", fillColor: categoryColor(point.category), fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{categoryLabel(point.category)}</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span><button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>)}
+          {visiblePoints.map(point => {
+            const relatedFlights = flights.filter(flight => normalizePlace(flight.place) === normalizePlace(point.name));
+            return <CircleMarker key={point.id} center={[point.lat, point.lng]} radius={7} pathOptions={{ color: "#d7eaff", fillColor: categoryColor(point.category), fillOpacity: 0.95, weight: 2 }}><Popup><div className="map-popup"><b>{point.name}</b><span>{categoryLabel(point.category)}</span><span>{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</span>{relatedFlights.length > 0 && <div className="map-related-flights"><b>Powiązane loty ({relatedFlights.length})</b>{relatedFlights.map(flight => <span key={flight.id}>{flight.date} · {flight.duration} min · {flight.status}</span>)}</div>}<button type="button" onClick={() => removePoint(point.id)}>Usuń punkt</button></div></Popup></CircleMarker>;
+          })}
         </MapContainer>
       </div>
       {tileError && <div className="map-message" role="status">Nie udało się pobrać mapy z serwerów kafelków. Sprawdź połączenie internetowe lub spróbuj ponownie.</div>}
