@@ -68,7 +68,7 @@ export default function MapPanel() {
   const [searchText, setSearchText] = useState("");
   const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [tileFallback, setTileFallback] = useState(true);
+  const [mapLayer, setMapLayer] = useState<"street" | "satellite">("street");
   const [tileError, setTileError] = useState(false);
 
   useEffect(() => {
@@ -180,7 +180,13 @@ export default function MapPanel() {
       </form>
       <div className="map-toolbar">
         <div><b>Mapa Polski</b><small>Wybierz miejsce na mapie, aby dodać punkt operacyjny.</small></div>
-        <button type="button" className="secondary-button map-locate" onClick={locateMe}>◎ Moja pozycja</button>
+        <div className="map-toolbar-actions">
+          <div className="map-layer-switch" role="group" aria-label="Rodzaj mapy">
+            <button type="button" className={mapLayer === "street" ? "active" : ""} aria-pressed={mapLayer === "street"} onClick={() => { setMapLayer("street"); setTileError(false); }}>Mapa</button>
+            <button type="button" className={mapLayer === "satellite" ? "active" : ""} aria-pressed={mapLayer === "satellite"} onClick={() => { setMapLayer("satellite"); setTileError(false); }}>Satelita</button>
+          </div>
+          <button type="button" className="secondary-button map-locate" onClick={locateMe}>◎ Moja pozycja</button>
+        </div>
       </div>
       {picked && <form className="map-add-form" onSubmit={event => { event.preventDefault(); savePoint(); }}>
         <div><b>Nowy punkt</b><small>{picked[0].toFixed(5)}, {picked[1].toFixed(5)}</small></div>
@@ -205,18 +211,15 @@ export default function MapPanel() {
         >
           <MapSizeFix />
           <TileLayer
-            key={tileFallback ? "osm-fallback" : "carto-dark"}
-            attribution={tileFallback
-              ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}
-            url={tileFallback
-              ? "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"}
+            key={mapLayer}
+            attribution={mapLayer === "satellite"
+              ? 'Tiles &copy; Esri, Maxar, Earthstar Geographics'
+              : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}
+            url={mapLayer === "satellite"
+              ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"}
             eventHandlers={{
-              tileerror: () => {
-                if (!tileFallback) setTileFallback(true);
-                else setTileError(true);
-              },
+              tileerror: () => setTileError(true),
               tileload: () => setTileError(false),
             }}
           />
@@ -227,8 +230,7 @@ export default function MapPanel() {
         </MapContainer>
       </div>
       {tileError && <div className="map-message" role="status">Nie udało się pobrać mapy z serwerów kafelków. Sprawdź połączenie internetowe lub spróbuj ponownie.</div>}
-      {tileFallback && !tileError && <div className="map-message" role="status">Używam zapasowego podkładu OpenStreetMap.</div>}
-      <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów</span><span>Podkład: {tileFallback ? "OpenStreetMap" : "CARTO Dark"}</span></div>
+      <div className="map-footer"><span><i className="map-dot" /> {points.length} zapisanych punktów</span><span>Podkład: {mapLayer === "satellite" ? "Satelitarny Esri" : "OpenStreetMap"}</span></div>
       <div className="map-points-list">
         <div className="map-list-heading"><div><b>Zapisane punkty</b><small>Widoczne tylko na tym urządzeniu</small></div>
           <select aria-label="Filtr kategorii punktów" value={filter} onChange={event => setFilter(event.target.value as PointCategory | "all")}><option value="all">Wszystkie kategorie</option>{CATEGORIES.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
