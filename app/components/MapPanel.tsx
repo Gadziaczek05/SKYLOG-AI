@@ -10,7 +10,7 @@ type SavedPoint = { id: string; name: string; lat: number; lng: number; category
 type FlightReference = { id: number; place: string; date: string; duration: number; status: string };
 const FLIGHTS_KEY = "skylog-ai-flights-v1";
 const MAP_FOCUS_KEY = "skylog-ai-map-focus-v1";
-function normalizePlace(value: string) { return value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\\s+/g, " "); }
+function normalizePlace(value: string) { return value.trim().toLocaleLowerCase("pl-PL").replace(/[.,]/g, "").replace(/\s+/g, " "); }
 const POINTS_KEY = "skylog-ai-map-points-v1";
 const POLAND_CENTER: [number, number] = [52.1, 19.4];
 const CATEGORIES: { id: PointCategory; label: string; color: string }[] = [
