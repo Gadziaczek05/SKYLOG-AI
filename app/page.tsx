@@ -48,6 +48,11 @@ export default function Home() {
         const parsed: unknown = JSON.parse(saved);
         if (Array.isArray(parsed)) setFlights(parsed as Flight[]);
       }
+      const batterySaved = window.localStorage.getItem(BATTERY_KEY);
+      if (batterySaved) {
+        const parsedBatteries: unknown = JSON.parse(batterySaved);
+        if (Array.isArray(parsedBatteries)) setBatteries(parsedBatteries as BatteryEntry[]);
+      }
     } catch {
       setNotice("Nie udało się odczytać lokalnych danych lotów.");
     } finally {
@@ -64,7 +69,31 @@ export default function Home() {
     }
   }, [flights, storageReady]);
 
+  useEffect(() => {
+    if (!storageReady) return;
+    try { window.localStorage.setItem(BATTERY_KEY, JSON.stringify(batteries)); }
+    catch { setNotice("Brak miejsca na zapis historii akumulatorów."); }
+  }, [batteries, storageReady]);
+
   const totalMinutes = useMemo(() => flights.reduce((sum, flight) => sum + flight.duration, 0), [flights]);
+  const monthlyStats = useMemo(() => {
+    const months: { key: string; label: string; count: number; minutes: number }[] = [];
+    const now = new Date();
+    for (let offset = 5; offset >= 0; offset--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const key = String(date.getFullYear()) + "-" + String(date.getMonth() + 1).padStart(2, "0");
+      months.push({ key, label: new Intl.DateTimeFormat("pl-PL", { month: "short" }).format(date), count: 0, minutes: 0 });
+    }
+    flights.forEach(flight => {
+      const parts = flight.date.split(".");
+      if (parts.length !== 3) return;
+      const key = parts[2] + "-" + parts[1].padStart(2, "0");
+      const month = months.find(item => item.key === key);
+      if (month) { month.count += 1; month.minutes += flight.duration; }
+    });
+    return months;
+  }, [flights]);
+  const maxMonthlyMinutes = Math.max(1, ...monthlyStats.map(item => item.minutes));
   const averageMinutes = flights.length ? Math.round(totalMinutes / flights.length) : 0;
   const busiestLocation = useMemo(() => {
     const counts = flights.reduce<Record<string, number>>((acc, flight) => {
