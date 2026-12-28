@@ -232,3 +232,22 @@
 .map-related-flights{display:grid;gap:4px;margin:8px 0;padding:8px;border-top:1px solid #d6e1eb;border-bottom:1px solid #d6e1eb}
 .map-related-flights>b{font-size:11px;color:#245a82}
 .map-related-flights>span{font-size:10px;color:#344b60}
+
+
+/* Rzeczywista mapa w podglądzie pulpitu */
+.dashboard-map-wrap{display:grid;gap:8px}
+.dashboard-map-controls,.dashboard-map-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dashboard-map-controls>span,.dashboard-map-footer>span{font-size:9px;color:#8298ad}
+.dashboard-map-controls .map-layer-switch{display:flex;gap:3px;padding:3px;border:1px solid #24415b;border-radius:6px;background:#091726}
+.dashboard-map-controls .map-layer-switch button{border:0;border-radius:4px;padding:5px 8px;background:transparent;color:#8198ae;font-size:8px}
+.dashboard-map-controls .map-layer-switch button.active{background:#17436a;color:#e4f3ff}
+.dashboard-live-map{height:220px;min-height:220px;border:1px solid #24415b;border-radius:7px;overflow:hidden;background:#0b1c2b;isolation:isolate;position:relative;z-index:0}
+.dashboard-live-map .leaflet-container{height:100%;width:100%;background:#0b1c2b;font-family:'DM Sans',Arial,sans-serif}
+.dashboard-live-map .leaflet-control-attribution{background:#071522d9!important;color:#8298ac!important;font-size:8px}
+.dashboard-live-map .leaflet-control-attribution a{color:#66baff!important}
+.dashboard-live-map .leaflet-bar a{background:#0d2032;color:#d9ecff;border-color:#28445d}
+.dashboard-live-map .leaflet-popup-content-wrapper,.dashboard-live-map .leaflet-popup-tip{background:#0c1d2e;color:#e8f0fa;border:1px solid #29445d}
+.dashboard-live-map .leaflet-popup-content{font-size:10px;line-height:1.6}
+.dashboard-map-footer{flex-wrap:wrap}
+.dashboard-map-footer .text-button{padding:3px 0}
+@media(max-width:680px){.dashboard-live-map{height:210px;min-height:210px}.dashboard-map-controls>span,.dashboard-map-footer>span{font-size:8px}}
