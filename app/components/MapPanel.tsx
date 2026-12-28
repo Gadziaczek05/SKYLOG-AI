@@ -108,31 +108,52 @@ export default function MapPanel() {
     setSearchResults([]);
     setMessage("");
     try {
-      const params = new URLSearchParams({ q: query, limit: "6", lang: "pl", lat: "52.1", lon: "19.4" });
-      const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) throw new Error("search");
-      const data: unknown = await response.json();
-      if (!data || typeof data !== "object" || !("features" in data) || !Array.isArray(data.features)) {
-        throw new Error("format");
+      let results: PlaceResult[] = [];
+      const photonParams = new URLSearchParams({ q: query, limit: "6", lang: "pl", lat: "52.1", lon: "19.4" });
+      try {
+        const response = await fetch(`https://photon.komoot.io/api/?${photonParams.toString()}`, {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Photon unavailable");
+        const data: unknown = await response.json();
+        if (!data || typeof data !== "object" || !("features" in data) || !Array.isArray(data.features)) {
+          throw new Error("Invalid Photon response");
+        }
+        results = data.features.flatMap((feature: unknown, index: number): PlaceResult[] => {
+          if (!feature || typeof feature !== "object" || !("geometry" in feature) || !("properties" in feature)) return [];
+          const geometry = feature.geometry;
+          const properties = feature.properties;
+          if (!geometry || typeof geometry !== "object" || !("coordinates" in geometry) || !Array.isArray(geometry.coordinates)) return [];
+          const [lng, lat] = geometry.coordinates;
+          if (typeof lat !== "number" || typeof lng !== "number" || lat < 48.5 || lat > 56.5 || lng < 13.5 || lng > 25.5) return [];
+          const props = properties && typeof properties === "object" ? properties as Record<string, unknown> : {};
+          const label = [props.name, props.street, props.housenumber, props.postcode, props.city, props.state]
+            .filter((part): part is string => typeof part === "string" && part.length > 0)
+            .filter((part, position, all) => all.indexOf(part) === position)
+            .join(", ");
+          return label ? [{ id: `photon-${index}-${label}`, label, lat, lng }] : [];
+        });
+      } catch {
+        const nominatimParams = new URLSearchParams({
+          q: query, format: "jsonv2", limit: "6", country: "Poland",
+          viewbox: "13.5,56.5,25.5,48.5", bounded: "1",
+        });
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${nominatimParams.toString()}`, {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Geocoding providers unavailable");
+        const data: unknown = await response.json();
+        if (!Array.isArray(data)) throw new Error("Invalid fallback response");
+        results = data.flatMap((item: unknown, index: number): PlaceResult[] => {
+          if (!item || typeof item !== "object") return [];
+          const place = item as Record<string, unknown>;
+          const lat = Number(place.lat);
+          const lng = Number(place.lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 48.5 || lat > 56.5 || lng < 13.5 || lng > 25.5) return [];
+          const label = typeof place.display_name === "string" ? place.display_name.split(",").slice(0, 4).join(", ") : query;
+          return [{ id: `nominatim-${index}-${label}`, label, lat, lng }];
+        });
       }
-      const results = data.features.flatMap((feature: unknown, index: number): PlaceResult[] => {
-        if (!feature || typeof feature !== "object" || !("geometry" in feature) || !("properties" in feature)) return [];
-        const geometry = feature.geometry;
-        const properties = feature.properties;
-        if (!geometry || typeof geometry !== "object" || !("coordinates" in geometry) || !Array.isArray(geometry.coordinates)) return [];
-        const coordinates = geometry.coordinates;
-        const lng = coordinates[0];
-        const lat = coordinates[1];
-        if (typeof lat !== "number" || typeof lng !== "number" || lat < 48.5 || lat > 56.5 || lng < 13.5 || lng > 25.5) return [];
-        const props = properties && typeof properties === "object" ? properties as Record<string, unknown> : {};
-        const label = [props.name, props.street, props.housenumber, props.postcode, props.city, props.state]
-          .filter((part): part is string => typeof part === "string" && part.length > 0)
-          .filter((part, position, all) => all.indexOf(part) === position)
-          .join(", ");
-        return label ? [{ id: String(index) + "-" + label, label, lat, lng }] : [];
-      });
       setSearchResults(results);
       if (!results.length) setMessage("Nie znaleziono miejsc w Polsce. Spróbuj podać pełniejszą nazwę.");
     } catch {
