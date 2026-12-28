@@ -163,6 +163,26 @@ export default function WeatherPanel() {
   const code = current ? currentNumber(current, "weather_code") : null;
   const visibility = numberAt(weather?.hourly.visibility, 0);
   const selectedMission = missions.find(item => item.id === missionId) ?? null;
+
+  useEffect(() => {
+    if (!selectedMission) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/geocode?q=" + encodeURIComponent(selectedMission.location));
+        const data = await response.json();
+        const match = Array.isArray(data.results) ? data.results[0] : null;
+        if (!cancelled && match && typeof match.lat === "number" && typeof match.lng === "number") {
+          await loadWeather({ id: String(match.id ?? selectedMission.id), label: String(match.label ?? selectedMission.location), lat: match.lat, lng: match.lng });
+        } else if (!cancelled) {
+          setError("Nie udało się rozpoznać lokalizacji wybranej misji. Wyszukaj ją ręcznie.");
+        }
+      } catch {
+        if (!cancelled) setError("Nie udało się pobrać pogody dla lokalizacji misji.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedMission, loadWeather]);
   const missionIndex = useMemo(() => {
     if (!selectedMission || !weather?.hourly.time?.length) return 0;
     const target = new Date(selectedMission.date + "T" + selectedMission.start + ":00").getTime();
