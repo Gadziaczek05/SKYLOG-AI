@@ -33,6 +33,13 @@ export default function AccountPanel() {
   const [message, setMessage] = useState("");
   const [cloudUpdatedAt, setCloudUpdatedAt] = useState<string | null>(null);
   const [configured, setConfigured] = useState(true);
+  const [syncStatus, setSyncStatus] = useState("Synchronizacja uruchomi się automatycznie.");
+
+  useEffect(() => {
+    const onCloudStatus = (event: Event) => setSyncStatus((event as CustomEvent<string>).detail);
+    window.addEventListener("skylog-cloud-status", onCloudStatus);
+    return () => window.removeEventListener("skylog-cloud-status", onCloudStatus);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +116,7 @@ export default function AccountPanel() {
     <div className="account-intro"><span className="eyebrow">SKYLOG CLOUD</span><h2>Twoje konto SKYLOG AI</h2><p>Logowanie i prywatna kopia danych przypisana do Twojego konta.</p></div>
     {!configured ? <div className="account-message">Backend konta nie jest jeszcze skonfigurowany. Administrator wdrożenia musi dodać zmienne Supabase opisane w pliku .env.example.</div> : user ? <>
       <div className="account-user"><div className="account-avatar">{(user.email?.[0] ?? "U").toUpperCase()}</div><div><b>{user.email}</b><small>Aktywna sesja konta</small></div><button className="secondary-button" type="button" onClick={signOut} disabled={busy}>Wyloguj</button></div>
-      <div className="account-cloud"><b>Synchronizacja danych</b><p>Wysyłanie zapisuje aktualne dane z tego urządzenia w chmurze. Pobieranie zastępuje odpowiednie dane lokalne kopią z konta.</p>{cloudUpdatedAt && <small>Ostatni zapis lub odczyt: {new Date(cloudUpdatedAt).toLocaleString("pl-PL")}</small>}<div className="account-actions"><button className="primary-button compact" type="button" onClick={upload} disabled={busy}>Zapisz dane w chmurze</button><button className="secondary-button" type="button" onClick={download} disabled={busy}>Pobierz dane z chmury</button></div></div>
+      <div className="account-cloud"><b>Synchronizacja automatyczna</b><p>Zmiany są zapisywane w chmurze automatycznie. Po zalogowaniu aplikacja pobiera dane konta, a zmiany z innych urządzeń sprawdza cyklicznie.</p><div className="account-sync-status" role="status"><span className="account-sync-dot" />{syncStatus}</div></div>
     </> : <form className="account-form" onSubmit={submitAuth}><div className="account-tabs"><button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Logowanie</button><button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Utwórz konto</button></div><label>Adres e-mail<input type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required/></label><label>Hasło<input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} value={password} onChange={event => setPassword(event.target.value)} required/></label><button className="primary-button" type="submit" disabled={busy}>{busy ? "Proszę czekać…" : mode === "login" ? "Zaloguj się" : "Utwórz konto"}</button></form>}
     {message && <p className="account-message" role="status">{message}</p>}
     <p className="account-security">Dane są odczytywane i zapisywane wyłącznie w sesji zalogowanego użytkownika. Nie udostępniaj nikomu hasła ani kluczy projektu Supabase.</p>
